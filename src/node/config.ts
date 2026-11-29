@@ -25,6 +25,7 @@ import {
   slash,
   type AdditionalConfig,
   type Awaitable,
+  type DeepPartial,
   type HeadConfig,
   type SiteData
 } from './shared'
@@ -113,6 +114,92 @@ export function defineConfigWithTheme<ThemeConfig>(
   config: UserConfig<ThemeConfig>
 ) {
   return config
+}
+
+/**
+ * Type config helper for theme-provided default themeConfig values.
+ *
+ * A theme can ship a `.vitepress/theme/config.[ext]` file next to its
+ * theme entry declaring defaults for `themeConfig` (similar to Hexo's
+ * `theme_config`). VitePress deep-merges it under the site config, so
+ * sites only declare the fields they want to override.
+ */
+export function defineThemeConfig<ThemeConfig = DefaultTheme.Config>(config: {
+  themeConfig?: DeepPartial<NoInfer<ThemeConfig>>
+}) {
+  return config
+}
+
+/**
+ * Deep-merges two themeConfig layers. Objects merge recursively;
+ * arrays and other values from the overriding layer replace the base
+ * values wholesale. This differs from `mergeConfig`, which concatenates
+ * arrays — themeConfig defaults should be fully overridable per key.
+ */
+export function mergeThemeConfig<T extends Record<string, any>>(
+  themeDefaults: T | undefined,
+  siteConfig: T | undefined
+): T {
+  if (!themeDefaults) return siteConfig as T
+  if (!siteConfig) return themeDefaults
+
+  const merged: Record<string, any> = { ...themeDefaults }
+  for (const key of Object.keys(siteConfig)) {
+    const base = merged[key]
+    const override = siteConfig[key]
+    if (override === undefined) continue
+    merged[key] =
+      isObject(base) && isObject(override)
+        ? mergeThemeConfig(base, override)
+        : override
+  }
+  return merged as T
+}
+
+/**
+ * Loads the theme config file (`.vitepress/theme/config.[ext]`) that
+ * ships default `themeConfig` values for the active theme. Returns
+ * `undefined` when the theme does not provide one.
+ */
+async function loadThemeConfig(
+  root: string,
+  command: 'serve' | 'build',
+  mode: string
+): Promise<{ themeConfig?: Record<string, any>; deps: string[] } | undefined> {
+  const configPath = supportedConfigExtensions
+    .flatMap((ext) => [
+      resolve(root, `theme/config/index.${ext}`),
+      resolve(root, `theme/config.${ext}`)
+    ])
+    .find((p) => fs.existsSync(p))
+
+  if (!configPath) {
+    debug(`no theme config file found.`)
+    return undefined
+  }
+
+  const configExports = await loadConfigFromFile(
+    { command, mode },
+    configPath,
+    root
+  )
+  if (!configExports) {
+    debug(`failed to load theme config at ${c.yellow(configPath)}`)
+    return undefined
+  }
+
+  debug(`loaded theme config at ${c.yellow(configPath)}`)
+  return {
+    themeConfig: (configExports.config as any)?.themeConfig,
+    // track the file itself (the nested `config/index` form is not
+    // caught by the additionalConfig restart check) and its imports
+    deps: [
+      normalizePath(configPath),
+      ...configExports.dependencies.map((file) =>
+        normalizePath(path.resolve(file))
+      )
+    ]
+  }
 }
 
 export async function resolveConfig(
@@ -342,7 +429,24 @@ export async function resolveUserConfig(
     configDeps = configDeps.concat(...additionalDeps)
   }
 
-  return [await resolveConfigExtends(userConfig), configPath, configDeps]
+  // Load the active theme's default themeConfig (if the theme ships a
+  // config file next to its theme entry). It forms the bottom-most
+  // config layer: the extends chain and the site config override it.
+  const themeDefaults = await loadThemeConfig(root, command, mode)
+  if (themeDefaults) {
+    configDeps = configDeps.concat(themeDefaults.deps)
+  }
+
+  const resolvedConfig = await resolveConfigExtends(userConfig)
+
+  if (themeDefaults?.themeConfig) {
+    resolvedConfig.themeConfig = mergeThemeConfig(
+      themeDefaults.themeConfig,
+      resolvedConfig.themeConfig
+    )
+  }
+
+  return [resolvedConfig, configPath, configDeps]
 }
 
 async function resolveConfigExtends(
