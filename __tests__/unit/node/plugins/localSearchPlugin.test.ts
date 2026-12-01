@@ -5,13 +5,14 @@ import path from 'node:path'
 import { loadLocalSearchIndex } from 'client/theme-default/support/local-search'
 import { resolveConfig } from 'node/config'
 import { disposeMdItInstance } from 'node/markdown/markdown'
-import { createMarkdownToVueRenderFn } from 'node/markdownToVue'
+import { clearCache, createMarkdownToVueRenderFn } from 'node/markdownToVue'
 import { localSearchPlugin } from 'node/plugins/localSearchPlugin'
 import type { DefaultTheme } from 'vitepress/theme'
 
 describe('node/plugins/localSearchPlugin', () => {
   let root: string | undefined
   let nodeEnv: string | undefined
+  let renders: Record<string, number>
 
   beforeEach(() => {
     nodeEnv = process.env.NODE_ENV
@@ -19,6 +20,8 @@ describe('node/plugins/localSearchPlugin', () => {
     // createMarkdownRenderer is a module-level singleton keyed on nothing —
     // reset it so each test's config actually reaches the renderer
     disposeMdItInstance()
+    clearCache()
+    renders = {}
   })
 
   afterEach(async () => {
@@ -347,6 +350,197 @@ describe('node/plugins/localSearchPlugin', () => {
       )) as string
     )
     expect(index.search('healthytoken')).toHaveLength(1)
+  })
+
+  describe('reusing the page render', () => {
+    // counts full markdown renders per page, keyed by the page env
+    const countingConfig = [
+      'markdown: {',
+      '  config(md) {',
+      "    md.core.ruler.push('count', (state) => {",
+      '      const key = state.env?.relativePath',
+      '      if (state.inlineMode || !key) return',
+      '      globalThis.__renders[key] = (globalThis.__renders[key] ?? 0) + 1',
+      '    })',
+      '  }',
+      '},'
+    ]
+
+    afterEach(() => {
+      delete (globalThis as any).__renders
+      delete (globalThis as any).__renderCalls
+    })
+
+    async function setup(config: string[], pages: Record<string, string>) {
+      root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+      await mkdir(path.join(root, '.vitepress'))
+      for (const [file, content] of Object.entries(pages)) {
+        await writeFile(path.join(root, file), content)
+      }
+      await writeFile(
+        path.join(root, '.vitepress', 'config.mjs'),
+        `export default {\n${[...countingConfig, ...config].join('\n')}\n}`
+      )
+      ;(globalThis as any).__renders = renders
+
+      const siteConfig = await resolveConfig(root, 'build', 'production')
+      const renderPage = await createMarkdownToVueRenderFn(
+        siteConfig.srcDir,
+        siteConfig.markdown ?? {},
+        siteConfig.site.base,
+        false,
+        siteConfig.cleanUrls,
+        siteConfig
+      )
+      const createPlugin = async (reuse: boolean) => {
+        const plugin = await localSearchPlugin(
+          siteConfig,
+          false,
+          reuse ? () => renderPage : undefined
+        )
+        await (plugin.configResolved as any)?.call(
+          {},
+          { publicDir: siteConfig.publicDir }
+        )
+        return {
+          async buildIndex() {
+            await (plugin.load as any)?.handler.call({}, '/@localSearchIndex')
+            return (await (plugin.load as any)?.handler.call(
+              {},
+              '/@localSearchIndexroot'
+            )) as string
+          }
+        }
+      }
+      const transformPages = () =>
+        Promise.all(
+          Object.entries(pages).map(([file, content]) =>
+            renderPage(content, path.join(root!, file))
+          )
+        )
+      return { createPlugin, renderPage, transformPages }
+    }
+
+    const pages = {
+      'index.md': [
+        '# Home',
+        '',
+        'hometoken [guide](/guide)',
+        '',
+        '## See [the guide](./guide.md)',
+        '',
+        'sectiontoken ![logo](/logo.png)'
+      ].join('\n'),
+      'guide.md': '# Guide\n\nguidetoken [home](/)\n',
+      'hidden.md': '---\nsearch: false\n---\n\n# Hidden\n\nhiddentoken\n'
+    }
+    const searchConfig = ["themeConfig: { search: { provider: 'local' } },"]
+
+    test('renders each page once for the page and the index', async () => {
+      const { createPlugin, transformPages } = await setup(searchConfig, pages)
+      const plugin = await createPlugin(true)
+
+      // a build runs the page transforms and the index load side by side
+      const [, serialized] = await Promise.all([
+        transformPages(),
+        plugin.buildIndex()
+      ])
+
+      expect(renders).toEqual({ 'index.md': 1, 'guide.md': 1, 'hidden.md': 1 })
+      const index = loadIndex(serialized)
+      expect(index.search('sectiontoken')).toMatchObject([
+        { id: '/#see-the-guide', title: 'See the guide', titles: ['Home'] }
+      ])
+      expect(index.search('guidetoken')).toMatchObject([
+        { id: '/guide.html#guide' }
+      ])
+      expect(index.search('hiddentoken')).toEqual([])
+    })
+
+    test('shares a render that is still in flight', async () => {
+      const { renderPage } = await setup(searchConfig, pages)
+      const file = path.join(root!, 'guide.md')
+
+      // whichever of the page transform and the index asks first renders
+      const [a, b] = await Promise.all([
+        renderPage(pages['guide.md'], file),
+        renderPage(pages['guide.md'], file)
+      ])
+      expect(a).toBe(b)
+      expect(renders).toEqual({ 'guide.md': 1 })
+    })
+
+    test.each([
+      ['absolute', "base: '/docs/',"],
+      ['relative', "base: './',"]
+    ])(
+      'builds the same index as a separate render (%s base)',
+      async (_, base) => {
+        const { createPlugin, transformPages } = await setup(
+          [...searchConfig, base],
+          pages
+        )
+        const separate = await (await createPlugin(false)).buildIndex()
+        expect(renders).toEqual({
+          'index.md': 1,
+          'guide.md': 1,
+          'hidden.md': 1
+        })
+
+        await transformPages()
+        const reused = await (await createPlugin(true)).buildIndex()
+        // only the page transforms rendered, the index reused them
+        expect(renders).toEqual({
+          'index.md': 2,
+          'guide.md': 2,
+          'hidden.md': 2
+        })
+        expect(reused).toBe(separate)
+      }
+    )
+
+    test('still calls a custom _render', async () => {
+      const { createPlugin, transformPages } = await setup(
+        [
+          "themeConfig: { search: { provider: 'local', options: {",
+          '  async _render(src, env, md) {',
+          '    globalThis.__renderCalls = (globalThis.__renderCalls ?? 0) + 1',
+          "    return (await md.renderAsync(src, env)) + '<p>customtoken</p>'",
+          '  }',
+          '} } },'
+        ],
+        { 'index.md': '# Home\n\nhometoken\n' }
+      )
+      ;(globalThis as any).__renderCalls = 0
+      await transformPages()
+      const index = loadIndex(await (await createPlugin(true)).buildIndex())
+
+      expect((globalThis as any).__renderCalls).toBe(1)
+      expect(renders).toEqual({ 'index.md': 2 })
+      expect(index.search('customtoken')).toHaveLength(1)
+    })
+
+    test('decides search: false on the markdown frontmatter', async () => {
+      const { createPlugin, transformPages } = await setup(
+        [
+          ...searchConfig,
+          'transformPageData(pageData) {',
+          "  if (pageData.relativePath === 'guide.md')",
+          '    pageData.frontmatter.search = false',
+          "  if (pageData.relativePath === 'hidden.md')",
+          '    return { frontmatter: { search: true } }',
+          '},'
+        ],
+        pages
+      )
+      await transformPages()
+      const index = loadIndex(await (await createPlugin(true)).buildIndex())
+
+      // transformPageData never affected the index, it still doesn't
+      expect(index.search('guidetoken')).toHaveLength(1)
+      expect(index.search('hiddentoken')).toEqual([])
+      expect(renders).toEqual({ 'index.md': 1, 'guide.md': 1, 'hidden.md': 1 })
+    })
   })
 })
 

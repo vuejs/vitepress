@@ -30,7 +30,10 @@ const debug = createDebug('vitepress:md')
 const cache = new LRUCache<string, MarkdownCompileResult>({
   maxSize: 64 * 1024 * 1024,
   sizeCalculation(value, key) {
-    return Math.max(1, 2 * (key.length + value.vueSrc.length))
+    return Math.max(
+      1,
+      2 * (key.length + value.vueSrc.length + (value.searchHtml?.length ?? 0))
+    )
   }
 })
 
@@ -51,6 +54,9 @@ export interface MarkdownCompileResult {
   pageData: PageData
   deadLinks: { url: string; file: string; line?: number }[]
   includes: string[]
+  // the html for the local search index, '' when the markdown frontmatter
+  // opts out — kept so that a build doesn't render the page a second time
+  searchHtml?: string
 }
 
 export function clearCache(relativePath?: string) {
@@ -117,7 +123,10 @@ export async function createMarkdownToVueRenderFn(
     siteConfig?.publicDir
   )
 
-  return async (src: string, file: string): Promise<MarkdownCompileResult> => {
+  const render = async (
+    src: string,
+    file: string
+  ): Promise<MarkdownCompileResult> => {
     const { pages, dynamicRoutes, rewrites, ts } =
       getResolutionCache(siteConfig)
 
@@ -185,6 +194,13 @@ export async function createMarkdownToVueRenderFn(
       sfcBlocks,
       title = ''
     } = env
+    // read before transformPageData can change the frontmatter
+    const searchHtml =
+      siteConfig?.site.themeConfig?.search?.provider === 'local'
+        ? frontmatter.search === false
+          ? ''
+          : html
+        : undefined
     src = env.src ?? src
     const contentLineOffset = countLineBreaks(
       content && src.endsWith(content) ? src.slice(0, -content.length) : ''
@@ -317,8 +333,22 @@ export async function createMarkdownToVueRenderFn(
 
     debug(`[render] ${file} in ${Date.now() - start}ms.`)
 
-    const result = { vueSrc, pageData, deadLinks, includes }
+    const result = { vueSrc, pageData, deadLinks, includes, searchHtml }
     if (options.cache !== false) cache.set(cacheKey, result)
+    return result
+  }
+
+  // the page transform and the local search index can ask for the same page
+  // at the same time — share the render rather than both missing the cache
+  const inflight = new Map<string, Promise<MarkdownCompileResult>>()
+  return (src: string, file: string): Promise<MarkdownCompileResult> => {
+    if (options.cache === false) return render(src, file)
+    const key = `${file}\0${src}`
+    let result = inflight.get(key)
+    if (!result) {
+      result = render(src, file).finally(() => inflight.delete(key))
+      inflight.set(key, result)
+    }
     return result
   }
 }
