@@ -389,7 +389,7 @@ describe('node/plugins/localSearchPlugin', () => {
         siteConfig.markdown ?? {},
         siteConfig.site.base,
         false,
-        siteConfig.cleanUrls,
+        siteConfig.cleanUrls ?? false,
         siteConfig
       )
       const createPlugin = async (reuse: boolean) => {
