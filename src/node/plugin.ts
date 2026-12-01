@@ -491,7 +491,7 @@ export async function createVitePressPlugin(
     // must stay after the user plugins; see assetsBasePlugin
     ...(siteConfig.assetsBase ? [assetsBasePlugin(siteConfig)] : []),
     iconsPlugin(siteConfig),
-    await localSearchPlugin(siteConfig),
+    await localSearchPlugin(siteConfig, ssr),
     staticDataPlugin,
     await dynamicRoutesPlugin(siteConfig)
   ]
