@@ -36,7 +36,8 @@ interface IndexObject {
 }
 
 export async function localSearchPlugin(
-  siteConfig: SiteConfig<DefaultTheme.Config>
+  siteConfig: SiteConfig<DefaultTheme.Config>,
+  ssr = false
 ): Promise<Plugin> {
   if (siteConfig.site.themeConfig?.search?.provider !== 'local') {
     return {
@@ -236,6 +237,9 @@ export async function localSearchPlugin(
       filter: { id: prefixRegex(LOCAL_SEARCH_INDEX_REQUEST_PATH) },
       async handler(id) {
         if (id === LOCAL_SEARCH_INDEX_REQUEST_PATH) {
+          // the index is only read in the browser, skip rendering every page
+          // again for the ssr bundle
+          if (ssr) return 'export default {}'
           await pending
           if (process.env.NODE_ENV === 'production') {
             await scanForBuild()

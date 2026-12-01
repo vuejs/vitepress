@@ -308,6 +308,46 @@ describe('node/plugins/localSearchPlugin', () => {
       expect.stringContaining('Failed to index broken.md for search')
     )
   })
+
+  test('does not index pages for the ssr bundle', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+
+    await writeFile(path.join(root, 'index.md'), '# Home\n\nhealthytoken\n')
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      "export default { themeConfig: { search: { provider: 'local' } } }"
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const ssrPlugin = await localSearchPlugin(siteConfig, true)
+    const clientPlugin = await localSearchPlugin(siteConfig)
+    for (const plugin of [ssrPlugin, clientPlugin]) {
+      await (plugin.configResolved as any)?.call(
+        {},
+        { publicDir: siteConfig.publicDir }
+      )
+    }
+
+    expect(
+      await (ssrPlugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    ).toBe('export default {}')
+    expect(
+      await (ssrPlugin.load as any)?.handler.call({}, '/@localSearchIndexroot')
+    ).toBe('export default "{}"')
+
+    expect(
+      await (clientPlugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    ).toContain('"root": () => import(\'@localSearchIndexroot\')')
+    const index = loadIndex(
+      (await (clientPlugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
+    )
+    expect(index.search('healthytoken')).toHaveLength(1)
+  })
 })
 
 function loadIndex(
