@@ -12,6 +12,7 @@ export type {
   Awaitable,
   CodeCopyButtonOptions,
   ContainerOptions,
+  DeepPartial,
   DefaultTheme,
   HeadConfig,
   Header,
