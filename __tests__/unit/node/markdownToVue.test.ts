@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -67,6 +67,114 @@ describe('node/markdownToVue', () => {
       file,
       line: 8
     })
+  })
+
+  test('suppresses matching missing snippet files', async () => {
+    disposeMdItInstance()
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-snippet-ignore-'))
+
+    const file = path.join(root, 'index.md')
+    const src = '[Broken](./broken.md)\n\n<<< ./broken.json\n'
+    await writeFile(file, src)
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    siteConfig.ignoreDeadLinks = [(link) => link.includes('broken')]
+
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      { cache: false },
+      '/',
+      false,
+      false,
+      siteConfig
+    )
+
+    const result = await render(src, file)
+
+    expect(result.deadLinks).toEqual([])
+  })
+
+  test('does not suppress non-matching missing snippet files', async () => {
+    disposeMdItInstance()
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-snippet-ignore-'))
+
+    const file = path.join(root, 'index.md')
+    const src = '<<< ./missing.json\n'
+    await writeFile(file, src)
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    siteConfig.ignoreDeadLinks = [(link) => link.includes('broken')]
+
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      { cache: false },
+      '/',
+      false,
+      false,
+      siteConfig
+    )
+
+    await expect(render(src, file)).rejects.toThrow(
+      /Code snippet path not found/
+    )
+  })
+
+  test('treats Markdown-looking text inside code snippets as code', async () => {
+    disposeMdItInstance()
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-snippet-content-'))
+
+    await mkdir(path.join(root, 'snippets'))
+    await writeFile(
+      path.join(root, 'snippets/example.md'),
+      '[Broken](./missing.md)\n'
+    )
+
+    const file = path.join(root, 'index.md')
+    const src = '<<< ./snippets/example.md\n'
+    await writeFile(file, src)
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    siteConfig.ignoreDeadLinks = [(link) => link.includes('broken')]
+
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      { cache: false },
+      '/',
+      false,
+      false,
+      siteConfig
+    )
+
+    const result = await render(src, file)
+
+    expect(result.deadLinks).toEqual([])
+    expect(result.vueSrc).toContain('Broken')
+    expect(result.vueSrc).toContain('./missing.md')
+    expect(result.vueSrc).not.toContain('href="./missing.md"')
+  })
+
+  test('preserves snippet silent mode for missing files', async () => {
+    disposeMdItInstance()
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-snippet-silent-'))
+
+    const file = path.join(root, 'index.md')
+    const src = '<<< ./missing.json\n'
+    await writeFile(file, src)
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      { cache: false, snippet: { silent: true } },
+      '/',
+      false,
+      false,
+      siteConfig
+    )
+
+    const result = await render(src, file)
+
+    expect(result.vueSrc).not.toContain('<pre')
   })
 
   test('selects included heading sections after frontmatter', async () => {

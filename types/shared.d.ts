@@ -623,4 +623,10 @@ export interface MarkdownEnv {
    * @internal
    */
   eagerInterpolations?: { expression: string; value: string }[]
+  /**
+   * Whether a missing file imported via a `<<<` code snippet should be
+   * ignored, following the `ignoreDeadLinks` site config option.
+   * @internal
+   */
+  shouldIgnoreDeadLink?: (url: string) => boolean
 }
