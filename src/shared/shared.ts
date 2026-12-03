@@ -6,25 +6,76 @@ import type {
 } from '../../types/shared'
 
 export type {
+  AdditionalConfig,
+  AdditionalConfigDict,
+  AdditionalConfigLoader,
   Awaitable,
+  CodeCopyButtonOptions,
+  ContainerOptions,
   DefaultTheme,
   HeadConfig,
   Header,
   LocaleConfig,
   LocaleSpecificConfig,
   MarkdownEnv,
+  MarkdownLocaleOptions,
   PageData,
   PageDataPayload,
+  Route,
   SiteData,
-  VitePressData,
   SSGContext,
-  AdditionalConfig,
-  AdditionalConfigDict,
-  AdditionalConfigLoader
+  VitePressData
 } from '../../types/shared'
 
 export const EXTERNAL_URL_RE = /^(?:[a-z]+:|\/\/)/i
 export const APPEARANCE_KEY = 'vitepress-theme-appearance'
+
+// iconify's icon/collection name grammar
+const iconNameRE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * Parses a fully qualified `collection:name` icon name, corresponding to
+ * the `vpi-<collection>-<name>` class. Returns null for anything else,
+ * keeping malformed input out of generated selectors and class attributes.
+ */
+export function parseIconName(
+  name: string
+): { collection: string; icon: string } | null {
+  const colon = name.indexOf(':')
+  if (colon === -1) return null
+  const collection = name.slice(0, colon)
+  const icon = name.slice(colon + 1)
+  if (!iconNameRE.test(collection) || !iconNameRE.test(icon)) return null
+  return { collection, icon }
+}
+
+/**
+ * Placeholder prepended to SSR-emitted URLs when base is relative, later
+ * replaced with each page's `../` prefix back to the site root.
+ */
+export const RELATIVE_BASE_SENTINEL = '/__VP_BASE__/'
+
+export function isRelativeBase(base: string): boolean {
+  return base === './'
+}
+
+/**
+ * The ../-prefix that leads from `relativePath`'s directory back to the
+ * site root ('./' for root-level pages).
+ */
+export function relativePathToRoot(relativePath: string): string {
+  const depth = relativePath.split('/').length - 1
+  return depth ? '../'.repeat(depth) : './'
+}
+
+/**
+ * Join two paths, collapsing slash collisions but keeping the `//` that
+ * follows a protocol.
+ */
+export function joinPath(base: string, path: string): string {
+  const protocol = /^(?:[a-z]+:)?\/\//i.exec(base)?.[0] ?? ''
+  return protocol + `${base.slice(protocol.length)}${path}`.replace(/\/+/g, '/')
+}
 
 export const VP_SOURCE_KEY = '[VP_SOURCE]'
 const UnpackStackView = Symbol('stack-view:unpack')
@@ -32,6 +83,14 @@ const UnpackStackView = Symbol('stack-view:unpack')
 const HASH_WITHOUT_FRAGMENT_RE = /#.*?(?=:~:|$)/
 const HASH_OR_QUERY_RE = /[?#].*$/
 const INDEX_OR_EXT_RE = /(?:(^|\/)index)?(?:\.(?:md|html))?$/
+
+// https://github.com/rollup/rollup/blob/fec513270c6ac350072425cc045db367656c623b/src/utils/sanitizeFileName.ts
+const INVALID_CHAR_REGEX = /[\u0000-\u001F"#$&*+,:;<=>?[\]^`{|}\u007F]/g
+const DRIVE_LETTER_REGEX = /^[a-z]:/i
+
+const KNOWN_EXTENSIONS = new Set()
+
+const shellLangs = ['shellscript', 'shell', 'bash', 'sh', 'zsh']
 
 export const inBrowser = typeof document !== 'undefined'
 
@@ -48,13 +107,11 @@ export const notFoundPageData: PageData = {
 
 export function isActive(
   currentPath: string,
-  matchPath?: string,
-  asRegex: boolean = false
+  currentHash: string,
+  matchPath: string,
+  asRegex: boolean = false,
+  skipHashCheck: boolean = false
 ): boolean {
-  if (matchPath === undefined) {
-    return false
-  }
-
   currentPath = normalize(`/${currentPath}`)
 
   if (asRegex) {
@@ -65,10 +122,14 @@ export function isActive(
     return false
   }
 
+  if (skipHashCheck) {
+    return true
+  }
+
   const hashMatch = matchPath.match(HASH_WITHOUT_FRAGMENT_RE)
 
   if (hashMatch) {
-    return (inBrowser ? location.hash : '') === hashMatch[0]
+    return currentHash === hashMatch[0]
   }
 
   return true
@@ -93,23 +154,31 @@ export function getLocaleForPath(
       (key) =>
         key !== 'root' &&
         !isExternal(key) &&
-        isActive(relativePath, `^/${key}/`, true)
+        isActive(relativePath, '', `^/${key}/`, true)
     ) || 'root'
   )
 }
 
 /**
- * this merges the locales data to the main data by the route
+ * Resolves the site data for a route, layering the matched locale and
+ * additional configs over the root config.
  */
 export function resolveSiteDataByRoute(
   siteData: SiteData,
-  relativePath: string
+  relativePath: string,
+  filePath?: string
 ): SiteData {
   const localeIndex = getLocaleForPath(siteData, relativePath)
-  const { label, link, ...localeConfig } = siteData.locales[localeIndex] ?? {}
+  const { label, link, markdown, ...localeConfig } =
+    siteData.locales[localeIndex] ?? ({} as (typeof siteData.locales)[string])
   Object.assign(localeConfig, { localeIndex })
 
-  const additionalConfigs = resolveAdditionalConfig(siteData, relativePath)
+  // additional configs are colocated with sources — resolve them by source
+  // path rather than the rewritten one
+  const additionalConfigs = resolveAdditionalConfig(
+    siteData,
+    filePath || relativePath
+  )
 
   if (inBrowser && (import.meta as any).env?.DEV) {
     ;(localeConfig as any)[VP_SOURCE_KEY] = `locale config (${localeIndex})`
@@ -144,7 +213,7 @@ export function createTitle(siteData: SiteData, pageData: PageData): string {
   const template = pageData.titleTemplate ?? siteData.titleTemplate
 
   if (typeof template === 'string' && template.includes(':title')) {
-    return template.replace(/:title/g, title)
+    return template.replace(/:title/g, () => title)
   }
 
   const templateString = createTitleTemplate(siteData.title, template)
@@ -177,25 +246,23 @@ function createTitleTemplate(
 
 export function mergeHead(...headArrays: HeadConfig[][]): HeadConfig[] {
   const merged: HeadConfig[] = []
-  const metaKeyMap = new Map<string, number>()
+  const keyMap = new Map<string, number>()
 
   for (const current of headArrays) {
     for (const tag of current) {
-      const [type, attrs] = tag
-      const keyAttr = Object.entries(attrs)[0]
+      const key = getHeadKey(tag)
 
-      if (type !== 'meta' || !keyAttr) {
+      if (key == null) {
         merged.push(tag)
         continue
       }
 
-      const key = `${keyAttr[0]}=${keyAttr[1]}`
-      const existingIndex = metaKeyMap.get(key)
+      const existingIndex = keyMap.get(key)
 
       if (existingIndex != null) {
         merged[existingIndex] = tag // replace existing tag
       } else {
-        metaKeyMap.set(key, merged.length)
+        keyMap.set(key, merged.length)
         merged.push(tag)
       }
     }
@@ -204,10 +271,15 @@ export function mergeHead(...headArrays: HeadConfig[][]): HeadConfig[] {
   return merged
 }
 
-// https://github.com/rollup/rollup/blob/fec513270c6ac350072425cc045db367656c623b/src/utils/sanitizeFileName.ts
-
-const INVALID_CHAR_REGEX = /[\u0000-\u001F"#$&*+,:;<=>?[\]^`{|}\u007F]/g
-const DRIVE_LETTER_REGEX = /^[a-z]:/i
+// any element is keyed by its `id`; a meta tag without one is keyed by its
+// first attribute other than `content` (e.g. `name`, `property`, `http-equiv`)
+function getHeadKey([type, attrs]: HeadConfig): string | undefined {
+  if (attrs.id) return `id=${attrs.id}`
+  if (type !== 'meta') return
+  for (const name in attrs) {
+    if (name !== 'content') return `${name}=${attrs[name]}`
+  }
+}
 
 export function sanitizeFileName(name: string): string {
   const match = DRIVE_LETTER_REGEX.exec(name)
@@ -222,16 +294,29 @@ export function sanitizeFileName(name: string): string {
   )
 }
 
+/**
+ * Output path of a page's client chunk relative to `assetsDir`, from its hash
+ * map entry. The entry is the chunk's hash, prefixed with the subdirectory the
+ * build put the chunk in when `assetsShards` is set (`<shard>/<hash>`), so the
+ * client never has to guess the layout.
+ */
+export function pageChunkPath(
+  pageName: string,
+  hashEntry: string,
+  ext = '.js'
+): string {
+  const dir = hashEntry.lastIndexOf('/') + 1
+  return `${hashEntry.slice(0, dir)}${pageName}.${hashEntry.slice(dir)}${ext}`
+}
+
 export function slash(p: string): string {
   return p.replace(/\\/g, '/')
 }
 
-const KNOWN_EXTENSIONS = new Set()
-
 export function treatAsHtml(filename: string): boolean {
   if (KNOWN_EXTENSIONS.size === 0) {
     const extraExts =
-      (typeof process === 'object' && process.env?.VITE_EXTRA_EXTENSIONS) ||
+      (globalThis as any).process?.env?.VITE_EXTRA_EXTENSIONS ||
       (import.meta as any).env?.VITE_EXTRA_EXTENSIONS ||
       ''
 
@@ -252,6 +337,46 @@ export function treatAsHtml(filename: string): boolean {
   const ext = filename.split('.').pop()
 
   return ext == null || !KNOWN_EXTENSIONS.has(ext.toLowerCase())
+}
+
+// same as the default of MiniSearch's `tokenize`
+const SPACE_OR_PUNCTUATION_RE = /[\n\r\p{Z}\p{P}]+/u
+// runs of characters from scripts written without spaces between words
+// (`scx` also covers marks like the prolonged sound mark `ー`)
+const UNSPACED_RUN_RE =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]+|[^\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]+/gu
+const UNSPACED_START_RE = /^[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]/u
+
+let segmenter: Intl.Segmenter | undefined
+
+/**
+ * Default `tokenize` of the local search. It splits on spaces and punctuation
+ * like MiniSearch does, and additionally segments the runs of Chinese or
+ * Japanese characters inside those words, as they are not separated by spaces.
+ * Everything else is kept as MiniSearch would.
+ *
+ * It is used both when building the index and when searching in the browser.
+ * A browser without `Intl.Segmenter` (e.g. Firefox < 125) falls back to the
+ * plain split, which can't match multi-word queries against an index that was
+ * built with segmentation.
+ *
+ * @internal
+ */
+export function tokenizeSearchText(text: string): string[] {
+  const terms = text.split(SPACE_OR_PUNCTUATION_RE)
+  if (typeof Intl.Segmenter !== 'function') return terms
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })
+  return terms.flatMap(
+    (term) =>
+      // an empty term has no runs
+      term
+        .match(UNSPACED_RUN_RE)
+        ?.flatMap((run) =>
+          UNSPACED_START_RE.test(run)
+            ? Array.from(segmenter!.segment(run), (part) => part.segment)
+            : run
+        ) ?? term
+  )
 }
 
 // https://github.com/sindresorhus/escape-string-regexp/blob/ba9a4473850cb367936417e97f1f2191b7cc67dd/index.js
@@ -278,7 +403,7 @@ function resolveAdditionalConfig(
   if (typeof additionalConfig === 'function')
     return additionalConfig(path) ?? []
 
-  const configs: AdditionalConfig[] = []
+  const configs: (AdditionalConfig | undefined)[] = []
   const segments = path.split('/').slice(0, -1) // remove file name
 
   while (segments.length) {
@@ -291,7 +416,7 @@ function resolveAdditionalConfig(
   return configs.filter((config) => config !== undefined)
 }
 
-// This helps users to understand which configuration files are active
+// logs the config layers active for a page (dev only)
 function reportConfigLayers(path: string, layers: Partial<SiteData>[]) {
   const summaryTitle = `Config Layers for ${path}:`
 
@@ -307,9 +432,8 @@ function reportConfigLayers(path: string, layers: Partial<SiteData>[]) {
 }
 
 /**
- * Creates a deep, merged view of multiple objects without mutating originals.
- * Returns a readonly proxy behaving like a merged object of the input objects.
- * Layers are merged in descending precedence, i.e. earlier layer is on top.
+ * Creates a readonly proxy behaving like a deep merge of the given layers,
+ * without mutating them. Earlier layers take precedence.
  */
 export function stackView<T extends ObjectType>(..._layers: Partial<T>[]): T {
   const layers = _layers.filter((layer) => isObject(layer))
@@ -355,7 +479,6 @@ export function isObject(value: unknown): value is ObjectType {
   return Object.prototype.toString.call(value) === '[object Object]'
 }
 
-const shellLangs = ['shellscript', 'shell', 'bash', 'sh', 'zsh']
 export function isShell(lang: string): boolean {
-  return shellLangs.includes(lang)
+  return shellLangs.includes(lang.toLowerCase())
 }
