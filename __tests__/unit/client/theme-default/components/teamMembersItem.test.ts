@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, test } from 'vitest'
+import { parse } from 'postcss'
 
 const source = readFileSync(
   new URL(
@@ -8,21 +8,33 @@ const source = readFileSync(
   ),
   'utf-8'
 )
-
-function rule(selector: string) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = source.match(new RegExp(`^${escaped}\\s*\\{([^}]+)\\}`, 'm'))
-  expect(match).toBeTruthy()
-  return match![1]
+const css = parse(source.match(/<style scoped>([\s\S]*?)<\/style>/)![1])
+function declaration(selector: string, property: string) {
+  let value: string | undefined
+  css.walkRules(selector, (rule) => {
+    rule.walkDecls(property, (decl) => {
+      value = decl.value
+    })
+  })
+  return value
 }
 
-describe('VPTeamMembersItem', () => {
-  test('keeps social links aligned at the bottom of team cards', () => {
-    expect(rule('.profile')).toMatch(/display:\s*flex/)
-    expect(rule('.profile')).toMatch(/flex-direction:\s*column/)
-    expect(rule('.data')).toMatch(/display:\s*flex/)
-    expect(rule('.data')).toMatch(/flex-direction:\s*column/)
-    expect(rule('.data')).toMatch(/flex-grow:\s*1/)
-    expect(rule('.links')).toMatch(/margin-top:\s*auto/)
-  })
+describe('team card social link alignment', () => {
+  test.each(['.profile', '.data'])(
+    '%s grows as a vertical layout',
+    (selector) => {
+      expect(declaration(selector, 'display')).toBe('flex')
+      expect(declaration(selector, 'flex-direction')).toBe('column')
+      expect(declaration(selector, 'flex-grow')).toBe('1')
+    }
+  )
+  test.each(['small', 'medium'])(
+    'the %s card preserves the automatic top margin',
+    (size) => {
+      // The size-specific shorthand wins over the shared .links rule.
+      expect(
+        declaration(`.VPTeamMembersItem.${size} .links`, 'margin')
+      ).toMatch(/^auto\s/)
+    }
+  )
 })

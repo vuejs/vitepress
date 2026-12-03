@@ -1,9 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+
+import { loadLocalSearchIndex } from 'client/theme-default/support/local-search'
 import { resolveConfig } from 'node/config'
+import { disposeMdItInstance } from 'node/markdown/markdown'
+import { createMarkdownToVueRenderFn } from 'node/markdownToVue'
 import { localSearchPlugin } from 'node/plugins/localSearchPlugin'
-import MiniSearch from 'minisearch'
+import type { DefaultTheme } from 'vitepress/theme'
 
 describe('node/plugins/localSearchPlugin', () => {
   let root: string | undefined
@@ -12,6 +16,9 @@ describe('node/plugins/localSearchPlugin', () => {
   beforeEach(() => {
     nodeEnv = process.env.NODE_ENV
     process.env.NODE_ENV = 'production'
+    // createMarkdownRenderer is a module-level singleton keyed on nothing —
+    // reset it so each test's config actually reaches the renderer
+    disposeMdItInstance()
   })
 
   afterEach(async () => {
@@ -41,7 +48,7 @@ describe('node/plugins/localSearchPlugin', () => {
       '# Chinese home\n\nlocaleonlytoken\n'
     )
     await writeFile(
-      path.join(configDir, 'config.ts'),
+      path.join(configDir, 'config.mjs'),
       [
         'export default {',
         '  rewrites: {',
@@ -62,8 +69,14 @@ describe('node/plugins/localSearchPlugin', () => {
     const siteConfig = await resolveConfig(root, 'build', 'production')
     const plugin = await localSearchPlugin(siteConfig)
 
-    const indexModule = (await plugin.load?.call(
-      {} as never,
+    // vite calls configResolved before any other hook
+    await (plugin.configResolved as any)?.call(
+      {},
+      { publicDir: siteConfig.publicDir }
+    )
+
+    const indexModule = (await (plugin.load as any)?.handler.call(
+      {},
       '/@localSearchIndex'
     )) as string
 
@@ -73,10 +86,16 @@ describe('node/plugins/localSearchPlugin', () => {
     expect(indexModule).toContain('"zh": () => import(\'@localSearchIndexzh\')')
 
     const rootIndex = loadIndex(
-      (await plugin.load?.call({} as never, '/@localSearchIndexroot')) as string
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
     )
     const zhIndex = loadIndex(
-      (await plugin.load?.call({} as never, '/@localSearchIndexzh')) as string
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexzh'
+      )) as string
     )
 
     expect(rootIndex.search('rootonlytoken')).toMatchObject([
@@ -89,14 +108,255 @@ describe('node/plugins/localSearchPlugin', () => {
     ])
     expect(zhIndex.search('rootonlytoken')).toEqual([])
   })
+
+  test('applies per-locale markdown options (#5350)', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+    await mkdir(path.join(root, 'zh'))
+
+    const content = '::: tip\ntipcontent\n:::\n'
+    await writeFile(path.join(root, 'index.md'), `# Home\n\n${content}`)
+    await writeFile(
+      path.join(root, 'zh', 'index.md'),
+      `# Chinese home\n\n${content}`
+    )
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      [
+        'export default {',
+        '  locales: {',
+        "    root: { label: 'English', lang: 'en' },",
+        '    zh: {',
+        "      label: 'Chinese',",
+        "      lang: 'zh',",
+        "      markdown: { container: { tipLabel: 'zhtiplabel' } }",
+        '    }',
+        '  },',
+        '  themeConfig: {',
+        "    search: { provider: 'local' }",
+        '  }',
+        '}'
+      ].join('\n')
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const plugin = await localSearchPlugin(siteConfig)
+
+    // configResolved hooks run concurrently, so the search plugin may be the
+    // one that creates the shared markdown renderer — page renders must still
+    // pick up per-locale options from it
+    await (plugin.configResolved as any)?.call(
+      {},
+      { publicDir: siteConfig.publicDir }
+    )
+
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      siteConfig.markdown ?? {},
+      siteConfig.site.base,
+      false,
+      false,
+      siteConfig
+    )
+
+    const rootFile = path.join(root, 'index.md')
+    const zhFile = path.join(root, 'zh', 'index.md')
+    const rootPage = await render(await readFile(rootFile, 'utf-8'), rootFile)
+    const zhPage = await render(await readFile(zhFile, 'utf-8'), zhFile)
+    expect(rootPage.vueSrc).toContain('TIP')
+    expect(zhPage.vueSrc).toContain('zhtiplabel')
+
+    // the indexed text must use the localized labels too
+    await (plugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    const rootIndex = loadIndex(
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
+    )
+    const zhIndex = loadIndex(
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexzh'
+      )) as string
+    )
+    expect(zhIndex.search('zhtiplabel')).toHaveLength(1)
+    expect(rootIndex.search('zhtiplabel')).toEqual([])
+    expect(rootIndex.search('tip')).toHaveLength(1)
+  })
+
+  test('segments Chinese and Japanese text by default (#4049)', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+
+    await writeFile(
+      path.join(root, 'index.md'),
+      '# 首页\n\n全文搜索引擎很好用，日本語の検索機能を改善する。\n'
+    )
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      "export default { themeConfig: { search: { provider: 'local' } } }"
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const plugin = await localSearchPlugin(siteConfig)
+    await (plugin.configResolved as any)?.call(
+      {},
+      { publicDir: siteConfig.publicDir }
+    )
+    await (plugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    const index = loadIndex(
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
+    )
+
+    expect(index.search('搜索')).toMatchObject([{ id: '/#首页' }])
+    expect(index.search('引擎')).toMatchObject([{ id: '/#首页' }])
+    expect(index.search('検索')).toMatchObject([{ id: '/#首页' }])
+    expect(index.search('改善')).toMatchObject([{ id: '/#首页' }])
+    // multi-word query, segmented the same way on both sides
+    expect(index.search('検索機能')).toMatchObject([{ id: '/#首页' }])
+    expect(index.search('全文搜索')).toMatchObject([{ id: '/#首页' }])
+  })
+
+  test('keeps a user provided tokenize', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+
+    await writeFile(path.join(root, 'index.md'), '# Home\n\n全文搜索引擎\n')
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      [
+        'export default {',
+        '  themeConfig: {',
+        '    search: {',
+        "      provider: 'local',",
+        '      options: {',
+        '        miniSearch: {',
+        '          options: { tokenize: (text) => text.split("") }',
+        '        }',
+        '      }',
+        '    }',
+        '  }',
+        '}'
+      ].join('\n')
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const plugin = await localSearchPlugin(siteConfig)
+    await (plugin.configResolved as any)?.call(
+      {},
+      { publicDir: siteConfig.publicDir }
+    )
+    await (plugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    const index = loadIndex(
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string,
+      { options: { tokenize: (text) => text.split('') } }
+    )
+
+    // single characters are only indexed when the custom tokenizer is used
+    expect(index.search('搜')).toMatchObject([{ id: '/#home' }])
+  })
+
+  test('warns and skips pages that fail to render', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+
+    await writeFile(path.join(root, 'index.md'), '# Home\n\nhealthytoken\n')
+    await writeFile(
+      path.join(root, 'broken.md'),
+      '# Broken\n\n<!-- @include: ./missing.md -->\n'
+    )
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      "export default { themeConfig: { search: { provider: 'local' } } }"
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const warn = vi
+      .spyOn(siteConfig.logger, 'warn')
+      .mockImplementation(() => {})
+    const plugin = await localSearchPlugin(siteConfig)
+
+    await (plugin.configResolved as any)?.call(
+      {},
+      { publicDir: siteConfig.publicDir }
+    )
+
+    // the include throws, but indexing the remaining pages must still resolve —
+    // in dev this runs unawaited and a rejection would take the server down
+    await (plugin.load as any)?.handler.call({}, '/@localSearchIndex')
+
+    const index = loadIndex(
+      (await (plugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
+    )
+
+    expect(index.search('healthytoken')).toHaveLength(1)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to index broken.md for search')
+    )
+  })
+
+  test('does not index pages for the ssr bundle', async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-local-search-'))
+    const configDir = path.join(root, '.vitepress')
+    await mkdir(configDir)
+
+    await writeFile(path.join(root, 'index.md'), '# Home\n\nhealthytoken\n')
+    await writeFile(
+      path.join(configDir, 'config.mjs'),
+      "export default { themeConfig: { search: { provider: 'local' } } }"
+    )
+
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const ssrPlugin = await localSearchPlugin(siteConfig, true)
+    const clientPlugin = await localSearchPlugin(siteConfig)
+    for (const plugin of [ssrPlugin, clientPlugin]) {
+      await (plugin.configResolved as any)?.call(
+        {},
+        { publicDir: siteConfig.publicDir }
+      )
+    }
+
+    expect(
+      await (ssrPlugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    ).toBe('export default {}')
+    expect(
+      await (ssrPlugin.load as any)?.handler.call({}, '/@localSearchIndexroot')
+    ).toBe('export default "{}"')
+
+    expect(
+      await (clientPlugin.load as any)?.handler.call({}, '/@localSearchIndex')
+    ).toContain('"root": () => import(\'@localSearchIndexroot\')')
+    const index = loadIndex(
+      (await (clientPlugin.load as any)?.handler.call(
+        {},
+        '/@localSearchIndexroot'
+      )) as string
+    )
+    expect(index.search('healthytoken')).toHaveLength(1)
+  })
 })
 
-function loadIndex(serializedModule: string) {
+function loadIndex(
+  serializedModule: string,
+  miniSearch?: DefaultTheme.MiniSearchOptions
+) {
   const serializedIndex = JSON.parse(
     serializedModule.slice('export default '.length)
   )
-  return MiniSearch.loadJSON(serializedIndex, {
-    fields: ['title', 'titles', 'text'],
-    storeFields: ['title', 'titles']
-  })
+  // the same way the search box loads it in the browser
+  return loadLocalSearchIndex(serializedIndex, miniSearch)
 }

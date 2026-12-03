@@ -1,6 +1,7 @@
-import { createDebug } from 'obug'
-import fs from 'fs-extra'
+import fs from 'node:fs'
 import path from 'node:path'
+
+import { createDebug } from 'obug'
 import c from 'picocolors'
 import {
   createLogger,
@@ -10,20 +11,23 @@ import {
   type ConfigEnv,
   type UserConfig as ViteUserConfig
 } from 'vite'
+
 import { DEFAULT_THEME_PATH } from './alias'
 import type { DefaultTheme } from './defaultTheme'
+import type { MarkdownOptions } from './markdown/markdown'
 import { resolvePages } from './plugins/dynamicRoutesPlugin'
 import {
   APPEARANCE_KEY,
+  EXTERNAL_URL_RE,
   VP_SOURCE_KEY,
   isObject,
+  isRelativeBase,
   slash,
   type AdditionalConfig,
   type Awaitable,
   type HeadConfig,
   type SiteData
 } from './shared'
-import type { MarkdownOptions } from './markdown/markdown'
 import type { RawConfigExports, SiteConfig, UserConfig } from './siteConfig'
 import { glob } from './utils/glob'
 
@@ -33,8 +37,41 @@ export * from './siteConfig'
 
 const debug = createDebug('vitepress:config')
 
+const supportedConfigExtensions = ['js', 'ts', 'mjs', 'mts']
+const additionalConfigRE = /(?:^|\/|\\)config\.m?[jt]s$/
+const additionalConfigGlob = `**/config.{js,mjs,ts,mts}`
+
 const resolve = (root: string, file: string) =>
   normalizePath(path.resolve(root, `.vitepress`, file))
+
+export function normalizeSiteBase(base?: string): string {
+  let normalized = base ? base.replace(/([^/])$/, '$1/') : '/'
+  if (normalized.startsWith('.') && !isRelativeBase(normalized)) {
+    throw new Error(
+      `a relative base must be exactly './' (got: ${base}) — pages always ` +
+        `reference the site root relative to their own depth`
+    )
+  }
+  if (
+    !isRelativeBase(normalized) &&
+    !EXTERNAL_URL_RE.test(normalized) &&
+    !normalized.startsWith('/')
+  ) {
+    normalized = '/' + normalized
+  }
+  return normalized
+}
+
+export function normalizeAssetsBase(assetsBase: string): string {
+  const normalized = assetsBase.replace(/([^/])$/, '$1/')
+  if (!EXTERNAL_URL_RE.test(normalized) && !normalized.startsWith('/')) {
+    throw new Error(
+      `assetsBase must be an absolute URL, a protocol-relative URL, or a ` +
+        `root-absolute path (got: ${assetsBase})`
+    )
+  }
+  return normalized
+}
 
 export type { ConfigEnv }
 export type UserConfigFn<ThemeConfig> = (
@@ -124,14 +161,49 @@ export async function resolveConfig(
 
   // resolve theme path
   const userThemeDir = resolve(root, 'theme')
-  const themeDir = (await fs.pathExists(userThemeDir))
+  const themeDir = fs.existsSync(userThemeDir)
     ? userThemeDir
     : DEFAULT_THEME_PATH
+
+  // mirrors vite's publicDir resolution
+  // re-synced with the resolved vite config in the plugin's configResolved hook
+  const vitePublicDir = userConfig.vite?.publicDir
+  const publicDir =
+    vitePublicDir === false || vitePublicDir === ''
+      ? ''
+      : normalizePath(path.resolve(srcDir, vitePublicDir || 'public'))
+
+  const assetsBase = userConfig.assetsBase
+    ? normalizeAssetsBase(userConfig.assetsBase)
+    : undefined
+
+  const assetsShards = userConfig.assetsShards
+  if (
+    assetsShards !== undefined &&
+    (!Number.isInteger(assetsShards) || assetsShards < 2)
+  ) {
+    throw new Error(
+      `assetsShards must be an integer greater than 1 (got: ${assetsShards})`
+    )
+  }
+
+  if (isRelativeBase(site.base) && site.cleanUrls && command === 'build') {
+    logger.warn(
+      c.yellow(
+        `cleanUrls with a relative base needs server-side rewrites and breaks ` +
+          `file:// browsing — links won't end in .html. Consider disabling ` +
+          `cleanUrls for relocatable builds.`
+      )
+    )
+  }
 
   const config: Omit<SiteConfig, 'pages' | 'dynamicRoutes' | 'rewrites'> = {
     root,
     srcDir,
+    publicDir,
     assetsDir,
+    assetsBase,
+    assetsShards,
     site,
     themeDir,
     configPath,
@@ -147,7 +219,6 @@ export async function resolveConfig(
     vite: userConfig.vite,
     shouldPreload: userConfig.shouldPreload,
     mpa: !!userConfig.mpa,
-    metaChunk: !!userConfig.metaChunk,
     ignoreDeadLinks: userConfig.ignoreDeadLinks,
     cleanUrls: !!userConfig.cleanUrls,
     useWebFonts:
@@ -160,6 +231,7 @@ export async function resolveConfig(
     transformPageData: userConfig.transformPageData,
     userConfig,
     sitemap: userConfig.sitemap,
+    icons: userConfig.icons,
     buildConcurrency: userConfig.buildConcurrency ?? 64
   }
 
@@ -172,10 +244,6 @@ export async function resolveConfig(
 
   return config as SiteConfig
 }
-
-const supportedConfigExtensions = ['js', 'ts', 'mjs', 'mts']
-const additionalConfigRE = /(?:^|\/|\\)config\.m?[jt]s$/
-const additionalConfigGlob = `**/config.{js,mjs,ts,mts}`
 
 export function isAdditionalConfigFile(path: string) {
   return additionalConfigRE.test(path)
@@ -240,7 +308,7 @@ export async function resolveUserConfig(
       resolve(root, `config/index.${ext}`),
       resolve(root, `config.${ext}`)
     ])
-    .find(fs.pathExistsSync)
+    .find((p) => fs.existsSync(p))
 
   let userConfig: RawConfigExports = {}
   let configDeps: string[] = []
@@ -324,15 +392,22 @@ export function mergeConfig<A extends object, B extends object>(
 
 function mergeMarkdownConfig(a: MarkdownOptions, b: MarkdownOptions) {
   const merged = mergeConfig(a, b, false)
-  const baseConfig = a.config
-  const extendedConfig = b.config
-  if (baseConfig && extendedConfig) {
-    merged.config = async (md) => {
-      await baseConfig(md)
-      await extendedConfig(md)
-    }
-  }
+  merged.preConfig = mergeMarkdownHooks(a.preConfig, b.preConfig)
+  merged.config = mergeMarkdownHooks(a.config, b.config)
   return merged
+}
+
+function mergeMarkdownHooks(
+  base: MarkdownOptions['config'],
+  extended: MarkdownOptions['config']
+): MarkdownOptions['config'] {
+  if (!base || !extended) {
+    return base ?? extended
+  }
+  return async (md) => {
+    await base(md)
+    await extended(md)
+  }
 }
 
 export async function resolveSiteData(
@@ -349,7 +424,7 @@ export async function resolveSiteData(
     title: userConfig.title || 'VitePress',
     titleTemplate: userConfig.titleTemplate,
     description: userConfig.description || 'A VitePress site',
-    base: userConfig.base ? userConfig.base.replace(/([^/])$/, '$1/') : '/',
+    base: normalizeSiteBase(userConfig.base),
     head: resolveSiteDataHead(userConfig),
     router: {
       prefetchLinks: userConfig.router?.prefetchLinks ?? true
