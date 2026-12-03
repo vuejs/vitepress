@@ -76,7 +76,7 @@ Cache-Control: max-age=31536000,immutable
 
 注：`_headers` ファイルは [public ディレクトリ](./asset-handling#the-public-directory) に配置します（この例では `docs/public/_headers`）。そうすると、ビルド出力にそのままコピーされます。
 
-[Netlify のカスタムヘッダードキュメント](https://docs.netlify.com/routing/headers/)
+[Netlify のカスタムヘッダードキュメント](https://docs.netlify.com/manage/routing/headers/)
 
 :::
 
@@ -100,7 +100,7 @@ Cache-Control: max-age=31536000,immutable
 
 注：`vercel.json` は **リポジトリのルート** に配置してください。
 
-[Vercel のヘッダー設定ドキュメント](https://vercel.com/docs/concepts/projects/project-configuration#headers)
+[Vercel のヘッダー設定ドキュメント](https://vercel.com/docs/project-configuration#headers)
 
 :::
 
@@ -192,7 +192,7 @@ HTML の _Auto Minify_ のようなオプションを有効にしないでくだ
    ```
 
    ::: warning
-   VitePress の `base` オプションが正しく設定されていることを確認してください。詳細は [公開ベースパスの設定](#公開ベースパスの設定) を参照してください。
+   VitePress の `base` オプションが正しく設定されていることを確認してください。詳細は [公開ベースパスの設定](#setting-a-public-base-path) を参照してください。
    :::
 
 2. リポジトリ設定の「Pages」メニューで、「Build and deployment > Source」を「GitHub Actions」に設定します。
@@ -224,7 +224,7 @@ HTML の _Auto Minify_ のようなオプションを有効にしないでくだ
 
 ### Azure
 
-1. [公式ドキュメント](https://docs.microsoft.com/en-us/azure/static-web-apps/build-configuration) に従います。
+1. [公式ドキュメント](https://learn.microsoft.com/azure/static-web-apps/build-configuration) に従います。
 
 2. 設定ファイルで次の値を指定します（`api_location` のように不要なものは削除）。
    - **`app_location`**: `/`
@@ -288,7 +288,7 @@ HTML の _Auto Minify_ のようなオプションを有効にしないでくだ
 
 ### Stormkit
 
-[VitePress プロジェクトを Stormkit にデプロイ](https://stormkit.io/blog/how-to-deploy-vitepress) する手順を参照してください。
+[VitePress プロジェクトを Stormkit にデプロイ](https://www.stormkit.io/blog/how-to-deploy-vitepress) する手順を参照してください。
 
 ### Surge
 

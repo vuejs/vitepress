@@ -54,6 +54,30 @@ By default, we assume the site is going to be deployed at the root path of a dom
 
 **Example:** If you're using Github (or GitLab) Pages and deploying to `user.github.io/repo/`, then set your `base` to `/repo/`.
 
+## Relocatable Builds (Relative Base) {#relocatable-builds-relative-base}
+
+When the final URL of the site isn't known at build time — an IPFS gateway (`https://gateway/ipfs/<cid>/…`), the Wayback Machine, a shared folder, docs bundled into an app — set `base` to `'./'`:
+
+```ts
+export default {
+  base: './'
+}
+```
+
+Every page then references assets and other pages relative to its own location, and the client runtime recovers the real mount point when the page loads. The same build works from **any** sub path without rebuilding — including several at once — with routing, search and prefetching fully functional.
+
+Opening the generated HTML files straight from the file system (`file://`) also works as a styled, fully navigable static site. Browsers block JavaScript modules over `file://`, so there is no hydration there — interactive features like search stay inactive, while all pre-rendered content and links keep working.
+
+A few things to know:
+
+- Keep [`cleanUrls`](../reference/site-config#cleanurls) off (the default): portable output needs links that end in `.html`, since there is no server to rewrite pretty URLs.
+- `404.html` is generated for the root depth. Hosts that serve it as a fallback for arbitrarily deep URLs will render it without styles (there is no correct relative prefix for an unknown depth).
+- [`head`](../reference/site-config#head) entries are emitted verbatim, as always — avoid root-absolute paths like `/favicon.ico` there and prefer absolute URLs or `transformHead`.
+- Raw HTML `<a>` tags in Markdown keep their `href` as written — use Markdown link syntax for site-absolute links (embedded `<img>` sources go through the asset pipeline and are handled).
+- Links created by [`createContentLoader`](./data-loading#createcontentloader) content stay site-absolute (their HTML is embedded into other pages, so no single relative prefix is correct) — they resolve only for a root mount.
+- Serve pages at their canonical URLs: the root as `/dir/` (not `/dir`), and no added trailing slashes on page URLs. The relative prefix is resolved against the URL the browser actually shows, and virtually all static hosts canonicalize this way already.
+- The dev server always serves at `/`; the relative behavior applies to the production build.
+
 ## HTTP Cache Headers
 
 If you have control over the HTTP headers on your production server, you can configure `cache-control` headers to achieve better performance on repeated visits.
@@ -76,7 +100,7 @@ Cache-Control: max-age=31536000,immutable
 
 Note: the `_headers` file should be placed in the [public directory](./asset-handling#the-public-directory) - in our case, `docs/public/_headers` - so that it is copied verbatim to the output directory.
 
-[Netlify custom headers documentation](https://docs.netlify.com/routing/headers/)
+[Netlify custom headers documentation](https://docs.netlify.com/manage/routing/headers/)
 
 :::
 
@@ -100,7 +124,7 @@ Note: the `_headers` file should be placed in the [public directory](./asset-han
 
 Note: the `vercel.json` file should be placed at the root of your **repository**.
 
-[Vercel documentation on headers config](https://vercel.com/docs/concepts/projects/project-configuration#headers)
+[Vercel documentation on headers config](https://vercel.com/docs/project-configuration#headers)
 
 :::
 
@@ -233,7 +257,7 @@ Don't enable options like _Auto Minify_ for HTML code. It will remove comments f
 
 ### Azure
 
-1. Follow the [official documentation](https://docs.microsoft.com/en-us/azure/static-web-apps/build-configuration).
+1. Follow the [official documentation](https://learn.microsoft.com/azure/static-web-apps/build-configuration).
 
 2. Set these values in your configuration file (and remove the ones you don't require, like `api_location`):
 
@@ -292,62 +316,114 @@ You can deploy your VitePress project with [CloudRay](https://cloudray.io/) by f
 
 You can deploy your VitePress project with [Hostinger](https://www.hostinger.com/web-apps-hosting) by following these [instructions](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/). While configuring build settings, choose VitePress as the framework and adjust the root directory to `./docs`.
 
-### Kinsta
+### Lizard
 
-You can deploy your VitePress website on [Kinsta](https://kinsta.com/static-site-hosting/) by following these [instructions](https://kinsta.com/docs/vitepress-static-site-example/).
+[Lizard (lizard.build)](https://lizard.build) builds VitePress sites from source and serves the generated HTML. For the layout used in this guide, it detects `docs:build` and serves `docs/.vitepress/dist` on port `80`.
+
+Install the [Lizard CLI](https://lizard.build/docs/cli/) and sign in with `lizard login`. To deploy a local source directory, run these commands from the project root containing `package.json`:
+
+```sh
+lizard init --name vitepress-docs
+lizard add --service web
+lizard up --service web --port 80
+```
+
+Leave build and start command overrides unset to use automatic detection. For GitHub deployments or other layouts, see the [Lizard VitePress guide](https://lizard.build/docs/framework-guides/vitepress/).
+
+### Pethost
+
+[Pethost](https://pethost.dev) builds VitePress sites from source and serves them over HTTPS.
+
+Install the [Pethost CLI](https://pethost.dev/docs/cli/), and run this command from the project root containing `package.json`:
+
+```sh
+pethost deploy
+```
+
+It finds the script that runs `vitepress build`, writes a `Dockerfile` that runs it and serves `docs/.vitepress/dist`, and prints the site's address. For GitHub deploys and your own domain, see the [Pethost VitePress guide](https://pethost.dev/blog/deploy-vitepress-site/).
 
 ### Stormkit
 
-You can deploy your VitePress project to [Stormkit](https://www.stormkit.io) by following these [instructions](https://stormkit.io/blog/how-to-deploy-vitepress).
+You can deploy your VitePress project to [Stormkit](https://www.stormkit.io) by following these [instructions](https://www.stormkit.io/blog/how-to-deploy-vitepress).
 
 ### Surge
 
-1. After running `npm run docs:build`, run this command to deploy:
+After running `npm run docs:build`, run this command to deploy to [Surge](https://surge.sh):
 
-   ```sh
-   npx surge docs/.vitepress/dist
-   ```
-
-### Nginx
-
-Here is a example of an Nginx server block configuration. This setup includes gzip compression for common text-based assets, rules for serving your VitePress site's static files with proper caching headers as well as handling `cleanUrls: true`.
-
-```nginx
-server {
-    gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
-
-    listen 80;
-    server_name _;
-    index index.html;
-
-    location / {
-        # content location
-        root /app;
-
-        # exact matches -> reverse clean urls -> folders -> not found
-        try_files $uri $uri.html $uri/ =404;
-
-        # non existent pages
-        error_page 404 /404.html;
-
-        # a folder without index.html raises 403 in this setup
-        error_page 403 /404.html;
-
-        # adjust caching headers
-        # files in the assets folder have hashes filenames
-        location ~* ^/assets/ {
-            expires 1y;
-            add_header Cache-Control "public, immutable";
-        }
-    }
-}
+```sh
+npx surge docs/.vitepress/dist
 ```
 
-This configuration assumes that your built VitePress site is located in the `/app` directory on your server. Adjust the `root` directive accordingly if your site's files are located elsewhere.
+### deed.page
 
-::: warning Do not default to index.html
-The try_files resolution must not default to index.html like in other Vue applications. This would result in an invalid page state.
-:::
+After running `npm run docs:build`, pack the output folder and upload it to [deed.page](https://deed.page) with one HTTP `PUT`. No account is needed:
 
-Further information can be found in the [official nginx documentation](https://nginx.org/en/docs/), in these issues [#2837](https://github.com/vuejs/vitepress/discussions/2837), [#3235](https://github.com/vuejs/vitepress/issues/3235) as well as in this [blog post](https://blog.mehdi.cc/articles/vitepress-cleanurls-on-nginx-environment#readings) by Mehdi Merah.
+```sh
+tar -C docs/.vitepress/dist -czf site.tar.gz .
+curl -T site.tar.gz "https://deed.page/v1/sites?slug=my-docs"
+```
+
+The response includes the live `https://my-docs.deed.page/` URL and a token. Send the token as `Authorization: Bearer <token>` to publish updates to the same slug. A single upload is capped at 4 MB, so larger builds use the manifest upload described in the [deed.page docs](https://deed.page/docs).
+
+### harvis
+
+After running `npm run docs:build`, run this command to deploy to [harvis](https://harvis.dev):
+
+```sh
+npx harvis docs/.vitepress/dist
+```
+
+### nginx
+
+Here is a example of an nginx server block configuration. This setup includes gzip compression for common text-based assets, rules for serving your VitePress site's static files with proper caching headers as well as handling `cleanUrls: true`.
+
+```nginx
+map $uri $cache_control {
+    ~^/assets/  "public, max-age=31536000, immutable";
+    default     "no-cache";
+}
+
+server {
+    listen 8080;
+    listen [::]:8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    charset utf-8;
+    server_tokens off;
+
+    absolute_redirect off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types
+        application/javascript
+        application/json
+        application/manifest+json
+        image/svg+xml
+        text/css
+        text/javascript
+        text/plain;
+
+    add_header Cache-Control $cache_control always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location / {
+        try_files $uri $uri.html $uri/index.html =404;
+    }
+
+    location ~ ^(?<page>.+)/$ {
+        if (-f $document_root$page.html) {
+            return 301 $page$is_args$args;
+        }
+        try_files $page/index.html =404;
+    }
+
+    error_page 404 /404.html;
+}
+```

@@ -1,8 +1,8 @@
-import { onUnmounted, readonly, type Ref, ref, watch } from 'vue'
-import { inBrowser } from '../../shared'
+import { inBrowser } from 'vitepress'
+import { onUnmounted, readonly, type TemplateRef, ref, watch } from 'vue'
 
 interface UseFlyoutOptions {
-  el: Ref<HTMLElement | undefined>
+  el: TemplateRef<HTMLElement>
   onFocus?(): void
   onBlur?(): void
 }
@@ -52,6 +52,7 @@ function activateFocusTracking() {
 
 function deactivateFocusTracking() {
   document.removeEventListener('focusin', handleFocusIn)
+  active = false
 }
 
 function handleFocusIn() {

@@ -10,26 +10,21 @@ const selfClosingTagRE = /\/\s*>$/
 
 export function getHeadingTokensText(tokens: MarkdownToken[] = []) {
   let result = ''
-  let skipBadgeContent = false
+  let badgeDepth = 0
 
   for (const token of tokens) {
     if (token.meta?.isPermalinkSymbol) continue
 
     if (token.type === 'html_inline') {
       if (badgeOpenRE.test(token.content)) {
-        skipBadgeContent = !selfClosingTagRE.test(token.content)
-        continue
+        if (!selfClosingTagRE.test(token.content)) badgeDepth++
+      } else if (badgeCloseRE.test(token.content)) {
+        badgeDepth = Math.max(0, badgeDepth - 1)
       }
-
-      if (skipBadgeContent && badgeCloseRE.test(token.content)) {
-        skipBadgeContent = false
-      }
-
       continue
     }
 
-    if (skipBadgeContent || token.type === 'emoji') continue
-
+    if (badgeDepth || token.type === 'emoji') continue
     result += token.content
   }
 

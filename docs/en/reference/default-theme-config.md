@@ -25,23 +25,23 @@ export default {
 
 ## i18nRouting
 
-- Type: `boolean | ((data: VitePressData<DefaultTheme.Config>, hash: string, targetLocale: string) => string)`
+- Type: `boolean | ((data: VitePressData<DefaultTheme.Config>, route: Route, targetLocale: string) => string)`
 
 Changing locale to say `zh` will change the URL from `/foo` (or `/en/foo/`) to `/zh/foo`. You can disable this behavior by setting `themeConfig.i18nRouting` to `false`.
 
-Set `themeConfig.i18nRouting` to a function to customize the locale link. The function receives the current VitePress data, the current hash, and the target locale key, and returns the target link.
+Set `themeConfig.i18nRouting` to a function to customize the locale link. The function receives the current VitePress data, the current route, and the target locale key, and returns the target link.
 
 ```ts
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   themeConfig: {
-    i18nRouting(data, hash, targetLocale) {
+    i18nRouting(data, route, targetLocale) {
       const target = data.site.value.locales[targetLocale]
       const targetLink =
         target.link || (targetLocale === 'root' ? '/' : `/${targetLocale}/`)
 
-      return `${targetLink}${data.page.value.relativePath.replace(/\.md$/, '')}${hash}`
+      return `${targetLink}${route.data.relativePath.replace(/\.md$/, '')}${route.hash}`
     }
   }
 })
@@ -208,7 +208,8 @@ export type SidebarItem = {
 
 Setting this value to `false` prevents rendering of aside container.\
 Setting this value to `true` renders the aside to the right.\
-Setting this value to `left` renders the aside to the left.
+Setting this value to `left` renders the aside to the left.\
+In right-to-left layouts, both sides are mirrored.
 
 If you want to disable it for all viewports, you should use `outline: false` instead.
 
@@ -254,6 +255,9 @@ export default {
       { icon: 'github', link: 'https://github.com/vuejs/vitepress' },
       { icon: 'twitter', link: '...' },
       { icon: 'discord', link: '/community', target: '_self' },
+      // You can use any other iconify collection installed in your project
+      // as `collection:name` (e.g. after `npm add -D @iconify-json/lucide`):
+      { icon: 'lucide:rss', link: '/feed.rss' },
       // You can also add custom icons by passing SVG as string:
       {
         icon: {
@@ -470,6 +474,27 @@ Can be used to customize the label of the return to top button. This label is on
 
 Can be used to customize the aria-label of the language toggle button in navbar. This is only used if you're using [i18n](../guide/i18n).
 
+## navMenuLabel
+
+- Type: `string`
+- Default: `Main Navigation`
+
+Can be used to customize the accessible label of the main navigation landmarks (the navbar menu and the mobile menu).
+
+## mobileMenuLabel
+
+- Type: `string`
+- Default: `Menu`
+
+Can be used to customize the aria-label of the mobile menu (hamburger) button.
+
+## extraMenuLabel
+
+- Type: `string`
+- Default: `More options`
+
+Can be used to customize the aria-label of the `⋯` menu button in the navbar. That menu collects the nav items and controls that don't fit in the bar at the current viewport size.
+
 ## skipToContentLabel
 
 - Type: `string`
@@ -483,6 +508,13 @@ Can be used to customize the label of the skip to content link. This link is sho
 - Default: `false`
 
 Whether to show an external link icon next to external links in markdown.
+
+## gradedContainers
+
+- Type: `boolean`
+- Default: `false`
+
+Whether to color [custom containers](../guide/markdown#custom-containers), [GitHub-flavored alerts](../guide/markdown#github-flavored-alerts), and badges on a graded severity scale — danger red, warning orange, caution yellow. By default, colors match GitHub's alerts, where caution shares danger's red and warning is yellow.
 
 ## `useLayout` <Badge type="info" text="composable" />
 
