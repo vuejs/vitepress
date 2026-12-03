@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { resolveDynamicComponent } from 'vue'
-import NotFound from '../NotFound.vue'
+
 import { useData } from '../composables/data'
 import { useLayout } from '../composables/layout'
+import NotFound from '../NotFound.vue'
 import VPDoc from './VPDoc.vue'
 import VPHome from './VPHome.vue'
 import VPPage from './VPPage.vue'
@@ -78,21 +79,21 @@ function isRegistered(component: string): boolean {
   margin: 0;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 60rem) {
   .VPContent {
     padding-top: var(--vp-nav-height);
   }
 
   .VPContent.has-sidebar {
     margin: var(--vp-layout-top-height, 0px) 0 0;
-    padding-left: var(--vp-sidebar-width);
+    padding-inline-start: var(--vp-sidebar-width);
   }
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 90rem) {
   .VPContent.has-sidebar {
-    padding-right: calc((100% - var(--vp-layout-max-width)) / 2);
-    padding-left: calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width));
+    padding-inline-end: calc((100% - var(--vp-layout-max-width)) / 2);
+    padding-inline-start: calc((100% - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width));
   }
 }
 </style>

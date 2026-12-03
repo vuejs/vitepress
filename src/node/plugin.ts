@@ -1,4 +1,6 @@
 import path from 'node:path'
+
+import { exactRegex } from '@rolldown/pluginutils'
 import c from 'picocolors'
 import {
   mergeConfig,
@@ -7,9 +9,10 @@ import {
   type EnvironmentModuleNode,
   type Plugin,
   type ResolvedConfig,
-  type Rollup,
+  type Rolldown,
   type UserConfig
 } from 'vite'
+
 import {
   APP_PATH,
   DEFAULT_THEME_PATH,
@@ -24,14 +27,26 @@ import {
   createMarkdownToVueRenderFn,
   type MarkdownCompileResult
 } from './markdownToVue'
+import { assetsBasePlugin } from './plugins/assetsBasePlugin'
 import { dynamicRoutesPlugin } from './plugins/dynamicRoutesPlugin'
+import { iconsPlugin } from './plugins/iconsPlugin'
 import { localSearchPlugin } from './plugins/localSearchPlugin'
 import { rewritesPlugin } from './plugins/rewritesPlugin'
 import { staticDataPlugin } from './plugins/staticDataPlugin'
 import { webFontsPlugin } from './plugins/webFontsPlugin'
-import { slash, type PageDataPayload } from './shared'
+import {
+  isRelativeBase,
+  resolveSiteDataByRoute,
+  slash,
+  type PageDataPayload
+} from './shared'
 import { deserializeFunctions, serializeFunctions } from './utils/fnSerialize'
 import { cacheAllGitTimestamps } from './utils/getGitTimestamp'
+import {
+  injectStaticMarkers,
+  removeStaticMarkers,
+  stripStaticContent
+} from './utils/leanChunk'
 
 declare module 'vite' {
   interface UserConfig {
@@ -41,35 +56,37 @@ declare module 'vite' {
 
 const themeRE = /(?:^|\/)\.vitepress\/theme\/index\.(m|c)?(j|t)s$/
 const startsWithThemeRE = /^@theme(?:\/|$)/
-const docsearchRE = /\/docsearch\.css(?:$|\?)/
+const docsearchRE = /\bdocsearch\b/ // narrow it if any issue arises
 
 const hashRE = /\.([-\w]+)\.js$/
-const staticInjectMarkerRE = /\bcreateStaticVNode\((?:(".*")|('.*')), (\d+)\)/g
-const staticStripRE = /['"`]__VP_STATIC_START__[^]*?__VP_STATIC_END__['"`]/g
-const staticRestoreRE = /__VP_STATIC_(START|END)__/g
 
 // matches client-side js blocks in MPA mode.
 // in the future we may add different execution strategies like visible or
 // media queries.
 const scriptClientRE = /<script\b[^>]*client\b[^>]*>([^]*?)<\/script>/
 
-const isPageChunk = (
-  chunk: Rollup.OutputAsset | Rollup.OutputChunk
-): chunk is Rollup.OutputChunk & { facadeModuleId: string } =>
+const isPageChunk = <T extends Rolldown.OutputChunk | Rolldown.RenderedChunk>(
+  chunk: Rolldown.OutputAsset | T
+): chunk is T =>
   !!(
     chunk.type === 'chunk' &&
     chunk.isEntry &&
-    chunk.facadeModuleId &&
-    chunk.facadeModuleId.endsWith('.md')
+    chunk.facadeModuleId?.endsWith('.md')
   )
 
 const cleanUrl = (url: string): string => url.replace(/[?#].*$/s, '')
+
+// per-page metadata collected during transform, keyed by relativePath
+export interface PageMeta {
+  lastUpdated?: number
+}
 
 export async function createVitePressPlugin(
   siteConfig: SiteConfig,
   ssr = false,
   pageToHashMap?: Record<string, string>,
   clientJSMap?: Record<string, string>,
+  pageMetaMap?: Record<string, PageMeta>,
   restartServer?: () => Promise<void>
 ) {
   const {
@@ -113,14 +130,19 @@ export async function createVitePressPlugin(
 
     async configResolved(resolvedConfig) {
       config = resolvedConfig
+      // sync with the actual resolved publicDir (can be customized via
+      // vite config, or altered by other vite plugins)
+      siteConfig.publicDir = config.publicDir
       // pre-resolve git timestamps
       if (lastUpdated) await cacheAllGitTimestamps(srcDir)
       markdownToVue = await createMarkdownToVueRenderFn(
         srcDir,
-        markdown,
-        config.base,
-        lastUpdated,
-        cleanUrls,
+        markdown ?? {},
+        // the site base, not the vite base: the ssr build runs under the
+        // sentinel, and one md singleton serves both builds
+        site.base,
+        lastUpdated ?? false,
+        cleanUrls ?? false,
         siteConfig
       )
     },
@@ -137,6 +159,7 @@ export async function createVitePressPlugin(
             !!site.themeConfig?.algolia, // legacy
           __CARBON__: !!site.themeConfig?.carbonAds,
           __ASSETS_DIR__: JSON.stringify(siteConfig.assetsDir),
+          __ASSETS_BASE__: JSON.stringify(siteConfig.assetsBase ?? ''),
           __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: !!process.env.DEBUG
         },
         optimizeDeps: {
@@ -145,7 +168,7 @@ export async function createVitePressPlugin(
             'vue',
             'vitepress > @vue/devtools-api',
             'vitepress > @vueuse/core'
-          ].filter((d) => d != null),
+          ],
           exclude: ['@docsearch/js', '@docsearch/sidepanel-js', 'vitepress']
         },
         server: {
@@ -164,11 +187,12 @@ export async function createVitePressPlugin(
         : baseConfig
     },
 
-    resolveId(id, importer, resolveOptions) {
-      if (id === SITE_DATA_ID) {
-        return SITE_DATA_REQUEST_PATH
-      }
-      if (startsWithThemeRE.test(id)) {
+    resolveId: {
+      filter: { id: [exactRegex(SITE_DATA_ID), startsWithThemeRE] },
+      handler(id, importer, resolveOptions) {
+        if (id === SITE_DATA_ID) {
+          return SITE_DATA_REQUEST_PATH
+        }
         return this.resolve(
           siteConfig.themeDir + id.slice(6),
           importer,
@@ -177,8 +201,9 @@ export async function createVitePressPlugin(
       }
     },
 
-    load(id) {
-      if (id === SITE_DATA_REQUEST_PATH) {
+    load: {
+      filter: { id: exactRegex(SITE_DATA_REQUEST_PATH) },
+      handler() {
         let data = siteData
         // head info is not needed by the client in production build
         if (config.command === 'build') {
@@ -189,50 +214,78 @@ export async function createVitePressPlugin(
             return `export default window.__VP_SITE_DATA__`
           }
         }
-        data = serializeFunctions(data)
-        return `${deserializeFunctions};export default deserializeFunctions(JSON.parse(${JSON.stringify(JSON.stringify(data))}))`
+        const fns: string[] = []
+        const dataStr = JSON.stringify(
+          JSON.stringify(serializeFunctions(data, fns))
+        )
+        return fns.length
+          ? `${deserializeFunctions};export default deserializeFunctions(JSON.parse(${dataStr}),[${fns.join(',')}])`
+          : `export default JSON.parse(${dataStr})`
       }
     },
 
-    async transform(code, id) {
-      if (docsearchRE.test(normalizePath(id))) {
-        return code.replaceAll('[data-theme=dark]', '.dark')
-      }
-      if (id.endsWith('.vue')) {
-        return processClientJS(code, id)
-      }
-      if (id.endsWith('.md')) {
-        const relativePath = path.posix.relative(srcDir, id)
-        // transform .md files into vueSrc so plugin-vue can handle it
-        const { vueSrc, deadLinks, includes, pageData } = await markdownToVue(
-          code,
-          id,
-          config.publicDir
-        )
-        allDeadLinks.push(...deadLinks)
-        if (includes.length) {
-          includes.forEach((i) => {
-            ;(importerMap[slash(i)] ??= new Set()).add(relativePath)
-            this.addWatchFile(i)
-          })
+    transform: {
+      filter: { id: [docsearchRE, /\.vue$/, /\.md$/] },
+      async handler(code, id) {
+        if (id.endsWith('.vue')) {
+          return processClientJS(code, id)
         }
-        if (
-          this.environment.mode === 'dev' &&
-          this.environment.name === 'client'
-        ) {
-          logDeadLinks(deadLinks, siteConfig.logger, true)
-          const payload: PageDataPayload = {
-            path: `/${siteConfig.rewrites.map[relativePath] || relativePath}`,
-            pageData
+        if (id.endsWith('.md')) {
+          const watchIncludes = (files: string[] = []) => {
+            files.forEach((i) => {
+              ;(importerMap[slash(i)] ??= new Set()).add(slash(id))
+              this.addWatchFile(i)
+            })
           }
-          // notify the client to update page data
-          this.environment.hot.send({
-            type: 'custom',
-            event: 'vitepress:pageData',
-            data: payload
+
+          // transform .md files into vueSrc so plugin-vue can handle it
+          const { vueSrc, deadLinks, includes, pageData } = await markdownToVue(
+            code,
+            id
+          ).catch((e: { includes?: string[] }) => {
+            // watch the files the failed render did reach, so that creating a
+            // missing snippet or include recovers the page
+            watchIncludes(e.includes)
+            throw e
           })
+          if (pageMetaMap) {
+            pageMetaMap[pageData.relativePath] = {
+              lastUpdated: pageData.lastUpdated
+            }
+          }
+          allDeadLinks.push(...deadLinks)
+          watchIncludes(includes)
+          if (
+            this.environment.mode === 'dev' &&
+            this.environment.name === 'client'
+          ) {
+            logDeadLinks(deadLinks, siteConfig.logger, true)
+            const payload: PageDataPayload = {
+              path: `/${pageData.relativePath}`,
+              pageData
+            }
+            // notify the client to update page data
+            this.environment.hot.send({
+              type: 'custom',
+              event: 'vitepress:pageData',
+              data: payload
+            })
+          }
+          return processClientJS(vueSrc, id)
         }
-        return processClientJS(vueSrc, id)
+        if (docsearchRE.test(normalizePath(id))) {
+          return code
+            .replaceAll('[data-theme=dark]', '.dark')
+            .replaceAll(
+              /@media (?:screen and )?\(max-width:\s*768px\)/g,
+              '@media not all and (min-width: 48rem)'
+            )
+            .replaceAll(
+              /\(max-width:\s*768px\)/g,
+              'not all and (min-width: 48rem)'
+            )
+            .replaceAll(/\(min-width:\s*769px\)/g, '(min-width: 48rem)')
+        }
       }
     },
 
@@ -261,9 +314,31 @@ export async function createVitePressPlugin(
           if (url?.endsWith('.html')) {
             res.statusCode = 200
             res.setHeader('Content-Type', 'text/html')
+            // the shell of the requested page's locale, so the first paint
+            // already has its language and direction. req.url is the fallback
+            // page by now; the original request still names the actual one,
+            // served at the root when the base is relative
+            const base = isRelativeBase(site.base) ? '/' : site.base
+            const page = cleanUrl(req.originalUrl || url).slice(base.length)
+            let { lang, dir } = site
+            try {
+              const source =
+                decodeURI(page)
+                  .replace(/(^|\/)$/, '$1index')
+                  .replace(/\.html$/, '') + '.md'
+              // a bare locale root (/fa) counts as its directory
+              const localePath = /\.\w+$|\/$/.test(page) ? page : page + '/'
+              ;({ lang, dir } = resolveSiteDataByRoute(
+                site,
+                localePath,
+                siteConfig.rewrites.inv[source] || source
+              ))
+            } catch {
+              // malformed percent-encoding: keep the site-level values
+            }
             let html = `\
 <!DOCTYPE html>
-<html>
+<html lang="${lang}" dir="${dir}">
   <head>
     <title></title>
     <meta charset="utf-8">
@@ -285,19 +360,11 @@ export async function createVitePressPlugin(
     },
 
     renderChunk(code, chunk) {
-      if (!ssr && isPageChunk(chunk as Rollup.OutputChunk)) {
+      if (!ssr && isPageChunk(chunk)) {
         // For each page chunk, inject marker for start/end of static strings.
         // we do this here because in generateBundle the chunks would have been
         // minified and we won't be able to safely locate the strings.
-        // Using a regexp relies on specific output from Vue compiler core,
-        // which is a reasonable trade-off considering the massive perf win over
-        // a full AST parse.
-        code = code.replace(staticInjectMarkerRE, (_, str1, str2, flag) => {
-          const str = str1 || str2
-          const quote = str[0]
-          return `createStaticVNode(${quote}__VP_STATIC_START__${str.slice(1, -1)}__VP_STATIC_END__${quote}, ${flag})`
-        })
-        return code
+        return injectStaticMarkers(code)
       }
       return null
     },
@@ -319,20 +386,25 @@ export async function createVitePressPlugin(
         for (const name in bundle) {
           const chunk = bundle[name]
           if (isPageChunk(chunk)) {
-            // record page -> hash relations
+            // record page -> hash relations, keeping the subdirectory the
+            // chunk was sharded into so the client can locate it
             const hash = chunk.fileName.match(hashRE)![1]
-            pageToHashMap![chunk.name.toLowerCase()] = hash
+            const dir = path.posix.dirname(
+              path.posix.relative(siteConfig.assetsDir, chunk.fileName)
+            )
+            pageToHashMap![chunk.name.toLowerCase()] =
+              dir === '.' ? hash : `${dir}/${hash}`
 
             // inject another chunk with the content stripped
             this.emitFile({
               type: 'asset',
               name: name + '-lean',
               fileName: chunk.fileName.replace(/\.js$/, '.lean.js'),
-              source: chunk.code.replace(staticStripRE, `""`)
+              source: stripStaticContent(chunk.code)
             })
 
             // remove static markers from original code
-            chunk.code = chunk.code.replace(staticRestoreRE, '')
+            chunk.code = removeStaticMarkers(chunk.code)
           }
         }
       }
@@ -345,10 +417,6 @@ export async function createVitePressPlugin(
       // update pages, dynamicRoutes and rewrites on md file creation / deletion
       if (file.endsWith('.md') && type !== 'update') {
         await resolvePages(siteConfig)
-      }
-
-      if (type === 'delete') {
-        delete importerMap[relativePath]
       }
 
       if (
@@ -382,22 +450,32 @@ export async function createVitePressPlugin(
 
   const hmrFix: Plugin = {
     name: 'vitepress:hmr-fix',
-    async hotUpdate({ file, modules: existingMods }) {
+    async hotUpdate({ file, type, modules: existingMods }) {
       if (this.environment.name !== 'client') return
       const modules: EnvironmentModuleNode[] = []
+      const fileId = slash(file)
 
       if (file.endsWith('.md')) {
         const mod = this.environment.moduleGraph.getModuleById(file)
         mod && modules.push(mod)
       }
 
-      importerMap[slash(file)]?.forEach((relativePath) => {
-        clearCache(relativePath)
-        const mod = this.environment.moduleGraph.getModuleById(
-          path.posix.join(srcDir, relativePath)
-        )
+      importerMap[fileId]?.forEach((importerId) => {
+        const relativePath = slash(path.relative(srcDir, importerId))
+        // the compile cache is keyed by the rewritten path
+        clearCache(siteConfig.rewrites.map[relativePath] || relativePath)
+        const mod = this.environment.moduleGraph.getModuleById(importerId)
         mod && modules.push(mod)
       })
+
+      if (type === 'delete') {
+        // a deleted include: its importers were just invalidated above
+        delete importerMap[fileId]
+        // a deleted page: prune it from every importer set
+        for (const importers of Object.values(importerMap)) {
+          importers?.delete(fileId)
+        }
+      }
 
       return modules.length ? [...existingMods, ...modules] : undefined
     }
@@ -410,7 +488,10 @@ export async function createVitePressPlugin(
     hmrFix,
     webFontsPlugin(siteConfig.useWebFonts),
     ...(userViteConfig?.plugins || []),
-    await localSearchPlugin(siteConfig),
+    // must stay after the user plugins; see assetsBasePlugin
+    ...(siteConfig.assetsBase ? [assetsBasePlugin(siteConfig)] : []),
+    iconsPlugin(siteConfig),
+    await localSearchPlugin(siteConfig, ssr),
     staticDataPlugin,
     await dynamicRoutesPlugin(siteConfig)
   ]

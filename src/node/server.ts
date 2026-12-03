@@ -1,5 +1,6 @@
 import { createServer as createViteServer, type ServerOptions } from 'vite'
-import { resolveConfig, type SiteConfig } from './config'
+
+import { normalizeSiteBase, resolveConfig, type SiteConfig } from './config'
 import { createVitePressPlugin } from './plugin'
 
 export async function createServer(
@@ -11,13 +12,20 @@ export async function createServer(
   config ??= await resolveConfig(root)
 
   const { base, ...server } = serverOptions
-  config.site.base = base ?? config.site.base
+  if (typeof base === 'string') config.site.base = normalizeSiteBase(base)
 
   return createViteServer({
     root: config.srcDir,
     base: config.site.base,
     cacheDir: config.cacheDir,
-    plugins: await createVitePressPlugin(config, false, {}, {}, restartServer),
+    plugins: await createVitePressPlugin(
+      config,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      restartServer
+    ),
     server,
     customLogger: config.logger,
     configFile: config.vite?.configFile

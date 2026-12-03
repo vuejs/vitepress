@@ -29,7 +29,7 @@ guide/getting-started.md  -->  /guide/getting-started.html
 
 生成された HTML は、静的ファイルを配信できる任意の Web サーバーでホストできます。
 
-## ルートディレクトリとソースディレクトリ {#root-and-source-directories}
+## ルートディレクトリとソースディレクトリ {#root-and-source-directory}
 
 VitePress プロジェクトのファイル構成には重要な概念が 2 つあります：**プロジェクトルート** と **ソースディレクトリ** です。
 
@@ -132,7 +132,7 @@ VitePress でクリーン URL を提供するには、サーバー側のサポ�
 一部のサーバーやホスティング（例：Netlify、Vercel、GitHub Pages）は、リダイレクトなしに `/foo` を `/foo.html` にマッピングできます。
 
 - Netlify と GitHub Pages はデフォルトで対応しています。
-- Vercel は [`vercel.json` の `cleanUrls` オプション](https://vercel.com/docs/concepts/projects/project-configuration#cleanurls) を有効にする必要があります。
+- Vercel は [`vercel.json` の `cleanUrls` オプション](https://vercel.com/docs/projects/project-configuration#cleanurls) を有効にする必要があります。
 
 この機能が利用可能であれば、VitePress 側の [`cleanUrls`](../reference/site-config#cleanurls) 設定も有効化してください。これにより：
 
@@ -304,7 +304,7 @@ export default {
 ローカルファイルから生成する例：
 
 ```js
-import fs from 'fs'
+import fs from 'node:fs'
 
 export default {
   paths() {
