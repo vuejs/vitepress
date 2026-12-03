@@ -27,10 +27,11 @@ export default defineConfig({
 
 В качестве альтернативы можно использовать [Algolia DocSearch](#algolia-search) или некоторые плагины сообщества, например:
 
-- <https://www.npmjs.com/package/vitepress-plugin-search>
-- <https://www.npmjs.com/package/vitepress-plugin-pagefind>
-- <https://www.npmjs.com/package/@orama/plugin-vitepress>
-- <https://www.npmjs.com/package/vitepress-plugin-typesense>
+- <https://npmx.dev/package/vitepress-plugin-pagefind>
+- <https://npmx.dev/package/vitepress-plugin-typesense>
+- <https://npmx.dev/package/vitepress-plugin-cloudflare-ai-search>
+
+<!-- - <https://npmx.dev/package/@orama/plugin-vitepress> -- replace with zbsearch one when published -->
 
 ### i18n {#local-search-i18n}
 
@@ -110,6 +111,12 @@ export default defineConfig({
 ```
 
 Подробнее в [документации MiniSearch](https://lucaong.github.io/minisearch/classes/MiniSearch.MiniSearch.html).
+
+По умолчанию последовательности китайских или японских символов разбиваются на слова с помощью [`Intl.Segmenter`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter), поскольку в этих языках слова не разделяются пробелами. В браузерах без поддержки `Intl.Segmenter` используется обычное разбиение, поэтому многословные запросы на этих языках там могут не находить совпадений. Установка `options.tokenize` заменяет это поведение.
+
+::: info Идентификаторы документов
+Идентификаторы документов поиска (в том виде, в котором их видят `searchOptions.filter`, `boostDocument` и необработанный индекс) — это сайт-относительные пути вида `/guide/page.html#section`; они не включают [`base`](../reference/site-config#base). Тема разрешает их относительно `base` при отображении результатов.
+:::
 
 ### Пользовательский рендерер содержимого {#custom-content-renderer}
 
@@ -276,7 +283,6 @@ export default defineConfig({
         askAi: {
           assistantId: 'XXXYYY',
           sidePanel: {
-            // Отражает API @docsearch/sidepanel-js SidepanelProps
             panel: {
               variant: 'floating', // или 'inline'
               side: 'right',
@@ -291,6 +297,8 @@ export default defineConfig({
   }
 })
 ```
+
+Используйте `askAi.sidePanel.panel.suggestedQuestions` для настройки рекомендуемых вопросов в боковой панели. В примерах автономного Ask AI от Algolia также упоминается `askAi.suggestedQuestions`, однако одного этого параметра верхнего уровня недостаточно для режима боковой панели VitePress, и он не позволяет встроенному модальному окну поиска по ключевым словам отображать рекомендуемые вопросы при первом открытии.
 
 Если вам нужно отключить сочетание клавиш, используйте опцию `keyboardShortcuts` боковой панели:
 
