@@ -25,9 +25,27 @@ export default {
 
 ## i18nRouting
 
-- Тип: `boolean`
+- Тип: `boolean | ((data: VitePressData<DefaultTheme.Config>, route: Route, targetLocale: string) => string)`
 
 При смене локали на `ru` URL изменится с `/foo` (или `/en/foo/`) на `/ru/foo`. Вы можете отключить это поведение, установив для параметра `themeConfig.i18nRouting` значение `false`.
+
+Установите для `themeConfig.i18nRouting` функцию, чтобы настроить ссылку локали. Эта функция получает текущие данные VitePress, текущий маршрут и ключ целевой локали, а затем возвращает целевую ссылку.
+
+```ts
+import { defineConfig } from 'vitepress'
+
+export default defineConfig({
+  themeConfig: {
+    i18nRouting(data, route, targetLocale) {
+      const target = data.site.value.locales[targetLocale]
+      const targetLink =
+        target.link || (targetLocale === 'root' ? '/' : `/${targetLocale}/`)
+
+      return `${targetLink}${route.data.relativePath.replace(/\.md$/, '')}${route.hash}`
+    }
+  }
+})
+```
 
 ## logo
 
@@ -190,7 +208,8 @@ export type SidebarItem = {
 
 Установка этого значения в `false` предотвращает отрисовку контейнера сайдбара.\
 Установка этого значения в `true` приведёт к отображению сайдбара справа.\
-Установка этого значения в `left` приведёт к отображению сайдбара слева.
+Установка этого значения в `left` приведёт к отображению сайдбара слева.\
+В макетах с направлением справа налево обе стороны зеркально отражаются.
 
 Если вы хотите отключить его для всех режимов просмотра, используйте `aside: false`.
 
@@ -235,6 +254,10 @@ export default {
       // Можно добавить любую иконку из simple-icons (https://simpleicons.org/):
       { icon: 'github', link: 'https://github.com/vuejs/vitepress' },
       { icon: 'twitter', link: '...' },
+      { icon: 'discord', link: '/community', target: '_self' },
+      // Вы можете использовать любую другую установленную в проекте коллекцию iconify
+      // в формате `collection:name` (например, после `npm add -D @iconify-json/lucide`):
+      { icon: 'lucide:rss', link: '/feed.rss' },
       // Можно добавить пользовательские иконки, передав SVG в виде строки:
       {
         icon: {
@@ -254,6 +277,7 @@ interface SocialLink {
   icon: string | { svg: string }
   link: string
   ariaLabel?: string
+  target?: string
 }
 ```
 
@@ -452,6 +476,27 @@ export interface DocFooter {
 
 Можно использовать для настройки aria-метки кнопки переключения языка в панели навигации. Применяется только в том случае, если вы используете [i18n](../guide/i18n).
 
+## navMenuLabel
+
+- Тип: `string`
+- По умолчанию: `Main Navigation`
+
+Может использоваться для настройки доступной метки основных ориентиров навигации (меню навбара и мобильное меню).
+
+## mobileMenuLabel
+
+- Тип: `string`
+- По умолчанию: `Menu`
+
+Может использоваться для настройки `aria-label` кнопки мобильного меню (гамбургер).
+
+## extraMenuLabel
+
+- Тип: `string`
+- По умолчанию: `More options`
+
+Может использоваться для настройки `aria-label` кнопки меню `⋯` в навбаре. Это меню собирает элементы навигации и элементы управления, которые не помещаются в бар при текущей ширине экрана.
+
 ## skipToContentLabel
 
 - Тип: `string`
@@ -465,6 +510,13 @@ export interface DocFooter {
 - По умолчанию: `false`
 
 Отображать ли значок внешней ссылки рядом с внешними ссылками в Markdown.
+
+## gradedContainers
+
+- Тип: `boolean`
+- По умолчанию: `false`
+
+Определяет, следует ли раскрашивать [пользовательские контейнеры](../guide/markdown#custom-containers), [оповещения в стиле GitHub](../guide/markdown#github-flavored-alerts) и бейджи по градуированной шкале серьёзности — danger красный, warning оранжевый, caution жёлтый. По умолчанию цвета соответствуют оповещениям GitHub, где caution использует красный цвет danger, а warning — жёлтый.
 
 ## `useLayout` <Badge type="info" text="composable" />
 

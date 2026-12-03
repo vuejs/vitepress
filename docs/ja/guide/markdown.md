@@ -1,5 +1,6 @@
 ---
 description: VitePress組み込みのMarkdown拡張機能。カスタムコンテナ、コードブロックのシンタックスハイライト、行ハイライト、コードグループなど。
+outline: deep
 ---
 
 # Markdown 拡張 {#markdown-extensions}
@@ -18,7 +19,7 @@ VitePress には組み込みの Markdown 拡張機能が用意されています
 # カスタムアンカーを使う {#my-anchor}
 ```
 
-これにより、デフォルトの `#using-custom-anchors` ではなく `#my-anchor` でその見出しにリンクできます。
+これにより、デフォルトの `#カスタムアンカーを使う` ではなく `#my-anchor` でその見出しにリンクできます。
 
 ## リンク {#links}
 
@@ -110,7 +111,7 @@ lang: ja-JP
 
 :tada: :100:
 
-すべての絵文字の [一覧はこちら](https://github.com/markdown-it/markdown-it-emoji/blob/master/lib/data/full.mjs)。
+すべての絵文字の [一覧はこちら](https://github.com/mdit-plugins/mdit-plugins/blob/main/packages/plugin-emoji/src/data/full.ts)。
 
 ## 目次 {#table-of-contents}
 
@@ -229,7 +230,7 @@ export default defineConfig({
 
 ### 追加属性 {#additional-attributes}
 
-カスタムコンテナには追加の属性を付与できます。この機能には [markdown-it-attrs](https://github.com/arve0/markdown-it-attrs) を使用しており、ほぼすべての Markdown 要素でサポートされます。たとえば `open` 属性を付けると、details ブロックをデフォルトで開いた状態にできます。
+カスタムコンテナには追加の属性を付与できます。この機能には [@mdit/plugin-attrs](https://mdit-plugins.github.io/attrs.html) を使用しており、ほぼすべての Markdown 要素でサポートされます。たとえば `open` 属性を付けると、details ブロックをデフォルトで開いた状態にできます。
 
 **入力**
 
@@ -251,7 +252,7 @@ console.log('こんにちは、VitePress!')
 
 ### `raw`
 
-これは、VitePress でのスタイルやルーターの衝突を防ぐための特別なコンテナです。コンポーネントライブラリのドキュメント化に特に有用です。より強力な分離が必要であれば、[whyframe](https://whyframe.dev/docs/integrations/vitepress) も検討してください。
+これは、VitePress でのスタイルやルーターの衝突を防ぐための特別なコンテナです。コンポーネントライブラリのドキュメント化に特に有用です。
 
 **構文**
 
@@ -661,7 +662,7 @@ const line4 = 'This is line 4'
 ```
 :::
 
-また、[VS Code のリージョン](https://code.visualstudio.com/docs/editor/codebasics#_folding)を利用して、コードファイルの該当部分のみを取り込むことができます。ファイルパスの後ろに `#` を付けてカスタムリージョン名を指定します：
+また、[VS Code のリージョン](https://code.visualstudio.com/docs/editing/codebasics#_folding)を利用して、コードファイルの該当部分のみを取り込むことができます。ファイルパスの後ろに `#` を付けてカスタムリージョン名を指定します：
 
 **入力**
 
@@ -861,7 +862,7 @@ Markdown パスの先頭に `@` を付けることもでき、その場合はソ
 
 選択できる行範囲の書式は、`{3,}`、`{,10}`、`{1,10}` のいずれかです。
 
-[VS Code のリージョン](https://code.visualstudio.com/docs/editor/codebasics#_folding)を使って、コードファイルの該当部分だけを取り込むこともできます。ファイルパスの後ろに `#` を付けて、カスタムリージョン名を指定します。
+[VS Code のリージョン](https://code.visualstudio.com/docs/editing/codebasics#_folding)を使って、コードファイルの該当部分だけを取り込むこともできます。ファイルパスの後ろに `#` を付けて、カスタムリージョン名を指定します。
 
 **入力**
 
@@ -996,14 +997,14 @@ $$ x = {-b \pm \sqrt{b^2-4ac} \over 2a} $$
 
 ## 画像の遅延読み込み {#image-lazy-loading}
 
-Markdown で追加した各画像に対して遅延読み込みを有効化するには、設定ファイルで `lazyLoading` を `true` にします：
+Markdown で追加した各画像に対して遅延読み込みを有効化するには、設定ファイルで `lazyLoad` を `true` にします：
 
 ```js
 export default {
   markdown: {
     image: {
       // 既定では画像の遅延読み込みは無効
-      lazyLoading: true
+      lazyLoad: true
     }
   }
 }
@@ -1015,15 +1016,15 @@ VitePress は Markdown レンダラーとして [markdown-it](https://github.com
 
 ```js
 import { defineConfig } from 'vitepress'
-import markdownItAnchor from 'markdown-it-anchor'
+import { headerLink } from '@mdit/plugin-anchor'
 import markdownItFoo from 'markdown-it-foo'
 
 export default defineConfig({
   markdown: {
-    // markdown-it-anchor のオプション
-    // https://github.com/valeriangalliat/markdown-it-anchor#usage
+    // @mdit/plugin-anchor のオプション
+    // https://mdit-plugins.github.io/anchor.html
     anchor: {
-      permalink: markdownItAnchor.permalink.headerLink()
+      permalink: headerLink()
     },
 
     // @mdit-vue/plugin-toc のオプション
