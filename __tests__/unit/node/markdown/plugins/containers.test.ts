@@ -442,6 +442,14 @@ describe('node/markdown/plugins/containers', () => {
     expect(html).toContain('aria-label="Install"')
   })
 
+  test('keeps fence-line braces in the accessible name when attrs are disabled', async () => {
+    const html = await render(
+      '::: code-group Install {.x}\n```js\nconst a = 1\n```\n:::',
+      { attrs: false }
+    )
+    expect(html).toContain('aria-label="Install {.x}"')
+  })
+
   test('restarts unnamed code-group numbering on each render', async () => {
     const src = '::: code-group\n```js\nconst a = 1\n```\n:::'
     expect(await render(src)).toContain('aria-label="Code group 1"')
