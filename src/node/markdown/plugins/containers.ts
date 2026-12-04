@@ -162,6 +162,14 @@ function attrPop(token: Token, name: string): string | null {
 
 function createCodeGroupOpenRender(md: MarkdownItAsync): RenderRule {
   return (tokens, idx) => {
+    const name = tokens[idx].info.trim().slice('code-group'.length).trim()
+    const label =
+      name ||
+      `Code group ${
+        tokens
+          .slice(0, idx + 1)
+          .filter((token) => token.type === 'container_code-group_open').length
+      }`
     let tabs = ''
     let checked = 'checked'
 
@@ -190,7 +198,7 @@ function createCodeGroupOpenRender(md: MarkdownItAsync): RenderRule {
       }
     }
 
-    return `<div class="vp-code-group"><div class="tabs" role="radiogroup" aria-label="Code group">${tabs}</div><div class="blocks">\n`
+    return `<div class="vp-code-group"><div class="tabs" role="radiogroup" aria-label="${md.utils.escapeHtml(label)}">${tabs}</div><div class="blocks">\n`
   }
 }
 
