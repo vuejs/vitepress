@@ -375,6 +375,53 @@ describe('node/markdown/plugins/containers', () => {
     expect(html).toContain('aria-label="Code group 2"')
   })
 
+  test('uses the default name for a whitespace-only code-group name', async () => {
+    const html = await render('::: code-group   \n```js\nconst a = 1\n```\n:::')
+    expect(html).toContain('aria-label="Code group 1"')
+  })
+
+  test('continues unnamed code-group numbering after a named group', async () => {
+    const src = [
+      '::: code-group Package manager',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::',
+      '',
+      '::: code-group',
+      '```ts',
+      'const a: number = 1',
+      '```',
+      ':::'
+    ].join('\n')
+    const html = await render(src)
+    expect(html).toContain('aria-label="Package manager"')
+    expect(html).toContain('aria-label="Code group 2"')
+  })
+
+  test('names a code group nested in a longer-fence container', async () => {
+    const src = [
+      ':::: info Outer',
+      '::: code-group Package manager',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::',
+      '::::'
+    ].join('\n')
+    const html = await render(src)
+    expect(html).toContain('aria-label="Package manager"')
+  })
+
+  test('keeps markdown syntax in code-group names literal', async () => {
+    const html = await render(
+      '::: code-group **Bold** _italic_ [link](url) <tag>\n```js\nconst a = 1\n```\n:::'
+    )
+    expect(html).toContain(
+      'aria-label="**Bold** _italic_ [link](url) &lt;tag&gt;"'
+    )
+  })
+
   test('escapes the code-group accessible name', async () => {
     const src = [
       '::: code-group A "quoted" <tag> & more',
