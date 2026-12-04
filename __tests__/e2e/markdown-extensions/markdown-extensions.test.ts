@@ -257,13 +257,23 @@ describe('Code Groups', () => {
     expect(await getClassList(blocks.nth(0))).toContain('active')
     await labels.nth(1).click()
     expect(await getClassList(blocks.nth(1))).toContain('active')
+
+    const inputs = div.locator('.tabs > input')
+    await inputs.nth(1).focus()
+    await page.keyboard.press('ArrowLeft')
+    expect(await inputs.nth(0).isChecked()).toBe(true)
+    expect(await inputs.nth(1).isChecked()).toBe(false)
+    expect(await getClassList(blocks.nth(0))).toContain('active')
+    expect(await getClassList(blocks.nth(1))).not.toContain('active')
   })
 
   test('with other features', async () => {
     const div = page.locator('#with-other-features-1 + div')
 
     // tabs
-    const labels = div.locator('.tabs > label')
+    const tabs = div.locator('.tabs')
+    expect(await tabs.getAttribute('aria-label')).toMatch(/^Code group \d+$/)
+    const labels = tabs.locator('label')
     const labelNames = ['foo.md', 'snippet with region']
     const count = await labels.count()
     expect(count).toBe(2)
