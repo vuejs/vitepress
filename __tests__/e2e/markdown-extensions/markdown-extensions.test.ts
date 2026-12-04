@@ -240,6 +240,9 @@ describe('Code Groups', () => {
     const div = page.locator('#basic-code-group + div')
 
     // tabs
+    const tabs = div.locator('.tabs')
+    expect(await tabs.getAttribute('role')).toBe('radiogroup')
+    expect(await tabs.getAttribute('aria-label')).toBe('Config files')
     const labels = div.locator('.tabs > label')
     const labelNames = ['config.js', 'config.ts']
     const count = await labels.count()
