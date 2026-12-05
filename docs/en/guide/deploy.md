@@ -373,6 +373,10 @@ After running `npm run docs:build`, run this command to deploy to [harvis](https
 npx harvis docs/.vitepress/dist
 ```
 
+### Weeny Cloud
+
+[Deploy the VitePress starter on Weeny Cloud](https://weeny.cloud/deploy/vitepress) to build a Markdown documentation site on a Linux VM. The installation includes a private HTTPS URL, a sidebar, and a page using clean URLs. Follow the [VitePress hosting guide](https://weeny.cloud/recipes/vitepress) to edit the source and redeploy.
+
 ### nginx
 
 Here is a example of an nginx server block configuration. This setup includes gzip compression for common text-based assets, rules for serving your VitePress site's static files with proper caching headers as well as handling `cleanUrls: true`.
