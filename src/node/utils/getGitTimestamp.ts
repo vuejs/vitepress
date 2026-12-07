@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { Transform, type TransformCallback } from 'node:stream'
 
-import { spawn, sync } from 'cross-spawn'
+import { spawn, spawnSync } from 'cross-spawn'
 import { createDebug } from 'obug'
 
 import { slash } from '../shared'
@@ -110,7 +110,7 @@ export async function cacheAllGitTimestamps(
   root: string,
   pathspec: string[] = ['*.md']
 ): Promise<void> {
-  const cp = sync('git', ['rev-parse', '--show-toplevel'], { cwd: root })
+  const cp = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root })
   if (cp.error) throw cp.error
   const gitRoot = cp.stdout.toString('utf8').trim()
 

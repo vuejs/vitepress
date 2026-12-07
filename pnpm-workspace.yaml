@@ -14,4 +14,7 @@ minimumReleaseAge: 1440
 
 shellEmulator: true
 
+skills:
+  dirs: []
+
 strictPeerDependencies: true

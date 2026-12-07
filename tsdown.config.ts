@@ -629,7 +629,7 @@ const client: UserConfig = {
   platform: 'neutral',
   unbundle: true,
   fixedExtension: false,
-  dts: { vue: true },
+  dts: { tsc: { vue: true } },
   tsconfig: 'tsconfig.client.json',
   deps: {
     // self-imports and dev-server virtual modules, resolved at site build time
