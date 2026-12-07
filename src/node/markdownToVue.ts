@@ -180,6 +180,7 @@ export async function createMarkdownToVueRenderFn(
       frontmatter = {},
       headers = [],
       includes = [],
+      linkUrls = [],
       linkLines = [],
       links = [],
       sfcBlocks,
@@ -225,6 +226,7 @@ export async function createMarkdownToVueRenderFn(
           linkLines[index] == null
             ? undefined
             : linkLines[index] + contentLineOffset
+        const deadLinkUrl = linkUrls[index] || rawUrl
         const { pathname } = new URL(url, 'http://a.com')
         if (!treatAsHtml(pathname)) continue
 
@@ -254,9 +256,9 @@ export async function createMarkdownToVueRenderFn(
             siteConfig?.publicDir &&
             fs.existsSync(path.join(siteConfig.publicDir, `${resolved}.html`))
           ) &&
-          !shouldIgnoreDeadLink(url)
+          !shouldIgnoreDeadLink(deadLinkUrl)
         ) {
-          recordDeadLink(url, line)
+          recordDeadLink(deadLinkUrl, line)
         }
       }
     }
