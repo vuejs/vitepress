@@ -46,6 +46,7 @@ import type {
   LocaleConfig,
   MarkdownLocaleOptions
 } from '../shared'
+import { getHeadingTokensText } from './headingText'
 import {
   containerPlugin,
   gitHubAlertsPlugin,
@@ -488,18 +489,11 @@ export async function createMarkdownRenderer(
   if (options.anchor !== false) {
     anchorPlugin(md, {
       slugify,
-      getTokensText: (tokens) => {
-        return tokens
-          .filter((t) => !['html_inline', 'emoji'].includes(t.type))
-          .map((t) => t.content)
-          .join('')
-      },
+      getTokensText: getHeadingTokensText,
       permalink: (slug, _, state, idx) => {
-        const title =
-          state.tokens[idx + 1]?.children
-            ?.filter((token) => ['text', 'code_inline'].includes(token.type))
-            .reduce((acc, t) => acc + t.content, '')
-            .trim() || ''
+        const title = getHeadingTokensText(
+          state.tokens[idx + 1]?.children ?? []
+        ).trim()
 
         const linkTokens = [
           Object.assign(new state.Token('text', '', 0), { content: ' ' }),

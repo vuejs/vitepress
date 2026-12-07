@@ -42,6 +42,29 @@ describe('node/markdownToVue', () => {
     })
   })
 
+  test.each([
+    '## Powered by Vite <Badge>HERE</Badge>',
+    '## Powered by <Badge type="tip">BETA</Badge>Vite',
+    '## Powered by Vite <Badge text="HERE" />'
+  ])('excludes badge content from heading anchors: %s', async (heading) => {
+    root = await mkdtemp(path.join(tmpdir(), 'vitepress-badge-slug-'))
+    const file = path.join(root, 'index.md')
+    const src = `${heading}\n`
+    await writeFile(file, src)
+    const siteConfig = await resolveConfig(root, 'build', 'production')
+    const render = await createMarkdownToVueRenderFn(
+      siteConfig.srcDir,
+      { cache: false },
+      '/',
+      false,
+      false,
+      siteConfig
+    )
+    const result = await render(src, file)
+    expect(result.vueSrc).toContain('id="powered-by-vite"')
+    expect(result.vueSrc).toContain('Permalink to “Powered by Vite”')
+  })
+
   test('records source line numbers after frontmatter', async () => {
     root = await mkdtemp(path.join(tmpdir(), 'vitepress-dead-link-'))
 
