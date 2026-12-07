@@ -12,6 +12,9 @@ ignoreWorkspaceRootCheck: true
 
 minimumReleaseAge: 1440
 
+minimumReleaseAgeExclude:
+  - tinyexec@1.5.1
+
 shellEmulator: true
 
 skills:
