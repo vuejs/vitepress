@@ -448,8 +448,16 @@
 }
 
 .dark {
-  --vp-button-brand-hover-bg: color-mix(in srgb, var(--vp-c-brand-3), black 15%);
-  --vp-button-brand-active-bg: color-mix(in srgb, var(--vp-c-brand-3), black 30%);
+  --vp-button-brand-hover-bg: color-mix(
+    in srgb,
+    var(--vp-c-brand-3),
+    black 15%
+  );
+  --vp-button-brand-active-bg: color-mix(
+    in srgb,
+    var(--vp-c-brand-3),
+    black 30%
+  );
 }
 
 /**
