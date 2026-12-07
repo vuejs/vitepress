@@ -40,6 +40,8 @@ export default DefaultTheme
 
 See [default theme CSS variables](https://github.com/vuejs/vitepress/blob/main/src/client/theme-default/styles/vars.css) that can be overridden.
 
+For styles that should only apply to a single page, such as changing the background of `index.md`, add a [`pageClass`](../reference/frontmatter-config#pageclass) to that page's frontmatter and target the generated class from your custom CSS.
+
 ### Navbar
 
 The navbar draws a single background surface controlled by CSS variables, so its look can be changed without touching component internals:
