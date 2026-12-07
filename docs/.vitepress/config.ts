@@ -120,7 +120,11 @@ export default defineConfig({
             import.meta.url,
             '../public/vitepress-logo-mini.svg'
           ),
-          firebase: 'logos:firebase'
+          firebase: 'logos:firebase',
+          vlt: {
+            dark: 'vscode-icons:file-type-vlt',
+            light: 'vscode-icons:file-type-light-vlt'
+          }
         }
       }),
       prod && llmstxt({ workDir: 'en', ignoreFiles: ['index.md'] })

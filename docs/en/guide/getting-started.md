@@ -37,6 +37,10 @@ $ yarn add -D vitepress@next vue
 $ bun add -D vitepress@next
 ```
 
+```sh [vlt]
+$ vlt install -D vitepress@next
+```
+
 ```sh [deno]
 $ deno add -D vitepress@next
 ```
@@ -69,6 +73,10 @@ $ yarn vitepress init
 
 ```sh [bun]
 $ bun vitepress init
+```
+
+```sh [vlt]
+$ vlx vitepress init
 ```
 
 :::
@@ -166,6 +174,10 @@ $ yarn docs:dev
 $ bun run docs:dev
 ```
 
+```sh [vlt]
+$ vlt run docs:dev
+```
+
 :::
 
 Instead of npm scripts, you can also invoke VitePress directly with:
@@ -186,6 +198,10 @@ $ yarn vitepress dev docs
 
 ```sh [bun]
 $ bun vitepress dev docs
+```
+
+```sh [vlt]
+$ vlx vitepress dev docs
 ```
 
 :::
