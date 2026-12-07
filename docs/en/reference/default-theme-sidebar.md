@@ -70,7 +70,7 @@ export default {
 }
 ```
 
-You may further nest the sidebar items up to 6 level deep counting up from the root level. Note that deeper than 6 level of nested items gets ignored and will not be displayed on the sidebar.
+Sidebar items can be nested at any depth.
 
 ```js
 export default {

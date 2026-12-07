@@ -71,7 +71,7 @@ export default {
 }
 ```
 
-Puede anidar aún más elementos de la barra lateral hasta 6 niveles de profundidad contando desde el nivel raíz. Tenga en cuenta que los niveles superiores a 6 se ignorarán y no se mostrarán en la barra lateral.
+Los elementos de la barra lateral pueden anidarse a cualquier profundidad.
 
 ```js
 export default {

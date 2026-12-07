@@ -34,3 +34,16 @@ describe('sidebar', () => {
     expect(await isCollapsed()).toBe(false)
   })
 })
+
+test('renders sidebar links beyond the sixth level', async () => {
+  await goto('/deep-sidebar/')
+
+  const link = page.locator('.VPSidebarItem.level-8 a')
+  expect(await link.textContent()).toBe('Nested Page')
+  expect(await link.getAttribute('href')).toBe(
+    await page.locator('.pager-link.next').getAttribute('href')
+  )
+  await link.click()
+  await page.waitForSelector('.VPSidebarItem.level-8.is-active')
+  expect(await link.getAttribute('aria-current')).toBe('page')
+})

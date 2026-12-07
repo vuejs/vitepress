@@ -191,6 +191,16 @@ const sidebar: DefaultTheme.Config['sidebar'] = {
         }
       ]
     }
+  ],
+  '/deep-sidebar/': [
+    { text: 'Deep Sidebar', link: '/deep-sidebar/' },
+    Array.from(
+      { length: 8 },
+      (_, index) => index
+    ).reduceRight<DefaultTheme.SidebarItem>(
+      (item, index) => ({ text: `Group ${index}`, items: [item] }),
+      { text: 'Nested Page', link: '/deep-sidebar/nested' }
+    )
   ]
 }
 

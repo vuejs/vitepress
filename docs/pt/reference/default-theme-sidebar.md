@@ -70,7 +70,7 @@ export default {
 }
 ```
 
-Você pode aninhar ainda mais os itens da barra lateral até 6 níveis de profundidade contando a partir do nível raiz. Note que níveis mais profundos que 6 serão ignorados e não serão exibidos na barra lateral.
+Os itens da barra lateral podem ser aninhados em qualquer profundidade.
 
 ```js
 export default {
