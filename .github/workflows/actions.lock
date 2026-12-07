@@ -12,9 +12,9 @@ workflows:
         - 'dessant/lock-threads@v6.0.2'
     '.github/workflows/release-tag.yml':
         - 'actions/checkout@v7.0.1'
-        - 'yyx990803/release-tag@master'
+        - 'yyx990803/release-tag@v1.0.0'
     '.github/workflows/stale.yml':
-        - 'actions/stale@v10.4.0'
+        - 'actions/stale@v11.0.0'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
@@ -33,9 +33,9 @@ dependencies:
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
-    'actions/stale@v10.4.0':
-        ref: 'v10.4.0'
-        commit: 'sha1-1e223db275d687790206a7acac4d1a11bd6fe629'
+    'actions/stale@v11.0.0':
+        ref: 'v11.0.0'
+        commit: 'sha1-4391f3da665fdf50b6810c1a66712fb9ba21aa93'
         owner_id: 44036562
         repo_id: 200437066
     'dessant/lock-threads@v6.0.2':
@@ -53,8 +53,8 @@ dependencies:
         commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
         owner_id: 21320719
         repo_id: 262289747
-    'yyx990803/release-tag@master':
-        ref: 'master'
+    'yyx990803/release-tag@v1.0.0':
+        ref: 'v1.0.0'
         commit: 'sha1-8cccf7c5aa332d71d222df46677f70f77a8d2dc0'
         owner_id: 499550
         repo_id: 259378764
