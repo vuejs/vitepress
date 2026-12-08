@@ -427,3 +427,9 @@ server {
     error_page 404 /404.html;
 }
 ```
+
+### Weeny Cloud
+
+[Weeny Cloud](https://weeny.cloud) builds VitePress sites from source and serves the generated files over HTTPS.
+
+[Deploy the VitePress starter](https://weeny.cloud/deploy/vitepress), then put your VitePress source on the server and run your project's build script. For the layout used in this guide, serve the generated files from `docs/.vitepress/dist`. See the [Weeny Cloud VitePress guide](https://weeny.cloud/recipes/vitepress) for source changes and redeploys.
