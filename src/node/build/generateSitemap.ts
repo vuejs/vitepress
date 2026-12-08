@@ -2,15 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
-import {
-  SitemapStream,
-  type EnumChangefreq,
-  type Img,
-  type LinkItem,
-  type NewsItem
-} from 'sitemap'
+import { SitemapStream } from 'sitemap'
 
-import type { SiteConfig } from '../config'
+import type { SitemapItem, SiteConfig } from '../config'
 import type { PageMeta } from '../plugin'
 
 export async function generateSitemap(
@@ -69,24 +63,4 @@ export async function generateSitemap(
   items.forEach((item) => sitemapStream.write(item))
   sitemapStream.end()
   await pipeline(sitemapStream, fs.createWriteStream(sitemapPath))
-}
-
-// ============================== Patched Types ===============================
-
-export interface SitemapItem {
-  lastmod?: string | number | Date
-  changefreq?: `${EnumChangefreq}`
-  fullPrecisionPriority?: boolean
-  priority?: number
-  news?: NewsItem
-  expires?: string
-  androidLink?: string
-  ampLink?: string
-  url: string
-  video?: any
-  img?: string | Img | (string | Img)[]
-  links?: LinkItem[]
-  lastmodfile?: string | Buffer | URL
-  lastmodISO?: string
-  lastmodrealtime?: boolean
 }
