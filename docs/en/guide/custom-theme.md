@@ -73,6 +73,22 @@ export default {
 }
 ```
 
+:::tip TypeScript and Vue components
+For a TypeScript theme entry (`.vitepress/theme/index.ts`), use Vue-aware tooling to type-check imported `.vue` components: the Vue - Official extension in VS Code and `vue-tsc` on the command line. See [Vue's TypeScript guide](https://vuejs.org/guide/typescript/overview) for setup instructions.
+
+If you only need plain `tsc` to resolve `.vue` imports, add the following declaration to an `env.d.ts` file included by your `tsconfig.json`:
+
+```ts [env.d.ts]
+declare module '*.vue' {
+  import type { DefineComponent } from 'vue'
+  const component: DefineComponent
+  export default component
+}
+```
+
+This declaration supplies a generic component type. It does not check the SFC's script or template, or infer its props. Prefer Vue-aware tooling when you need those checks.
+:::
+
 The `enhanceApp` hook allows you to access the [Vue app instance](https://vuejs.org/api/application.html) and other runtime data, which can be used to [register global components](./extending-default-theme.md#registering-global-components), integrate with Vue libraries, etc.
 
 The `router` value is the same VitePress router instance returned by [`useRouter()`](../reference/runtime-api#userouter). To listen for route changes, assign handlers on the router:
