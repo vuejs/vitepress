@@ -1,6 +1,7 @@
 import type { MarkdownItAsync } from 'markdown-it-async'
 import {
   mergeConfig,
+  mergeThemeConfig,
   normalizeAssetsBase,
   normalizeSiteBase,
   type UserConfig
@@ -103,6 +104,65 @@ describe('node/config base normalization', () => {
     test('rejects relative bases with a subpath', () => {
       expect(() => normalizeSiteBase('./docs/')).toThrow(/relative base/)
       expect(() => normalizeSiteBase('../x')).toThrow(/relative base/)
+    })
+  })
+
+  describe('mergeThemeConfig', () => {
+    test('deep-merges theme defaults under the site config', () => {
+      const merged = mergeThemeConfig(
+        {
+          outline: { level: [2, 3] },
+          docFooter: { prev: 'theme-prev', next: 'theme-next' },
+          minimalism: {
+            postsDir: 'posts',
+            home: { recentLimit: 8, showSummary: true }
+          }
+        },
+        {
+          minimalism: { home: { recentLimit: 3 } }
+        }
+      )
+
+      expect(merged).toEqual({
+        outline: { level: [2, 3] },
+        docFooter: { prev: 'theme-prev', next: 'theme-next' },
+        minimalism: {
+          postsDir: 'posts',
+          home: { recentLimit: 3, showSummary: true }
+        }
+      })
+    })
+
+    test('replaces arrays and non-plain-object values wholesale', () => {
+      const merged = mergeThemeConfig(
+        {
+          outline: { level: [2, 3] },
+          nav: [{ text: 'Theme', link: '/theme' }]
+        },
+        {
+          outline: { level: [2, 4] },
+          nav: [{ text: 'Site', link: '/site' }]
+        }
+      )
+
+      expect(merged.outline.level).toEqual([2, 4])
+      expect(merged.nav).toEqual([{ text: 'Site', link: '/site' }])
+    })
+
+    test('lets the site unset a theme default with undefined skipped keys', () => {
+      const merged = mergeThemeConfig(
+        { docFooter: { prev: 'theme-prev', next: 'theme-next' } },
+        {}
+      )
+
+      expect(merged).toEqual({
+        docFooter: { prev: 'theme-prev', next: 'theme-next' }
+      })
+    })
+
+    test('falls back to the single defined layer', () => {
+      expect(mergeThemeConfig(undefined, { a: 1 })).toEqual({ a: 1 })
+      expect(mergeThemeConfig({ a: 1 }, undefined)).toEqual({ a: 1 })
     })
   })
 
