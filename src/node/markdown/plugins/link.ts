@@ -118,13 +118,13 @@ export const linkPlugin = (
       cleanUrl = indexMatch[1] + (explicitIndex ? 'index.html' : '')
     } else {
       // transform foo.md -> foo[.html]
-      if (cleanUrl.endsWith('.md')) {
-        cleanUrl = cleanUrl.replace(/\.md$/, env.cleanUrls ? '' : '.html')
+      if (/\.md$/i.test(cleanUrl)) {
+        cleanUrl = cleanUrl.replace(/\.md$/i, env.cleanUrls ? '' : '.html')
       }
       // transform ./foo -> ./foo[.html]
       if (
         !env.cleanUrls &&
-        !cleanUrl.endsWith('.html') &&
+        !/\.html$/i.test(cleanUrl) &&
         !cleanUrl.endsWith('/')
       ) {
         cleanUrl += '.html'
