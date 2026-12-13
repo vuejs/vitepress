@@ -76,11 +76,12 @@ watch(
   max-width: 20rem;
   background-color: var(--vp-sidebar-bg-color);
   opacity: 0;
+  visibility: hidden;
   box-shadow: var(--vp-c-shadow-3);
   overflow-x: hidden;
   overflow-y: auto;
   transform: translateX(calc(-100% * var(--vp-direction-multiplier)));
-  transition: opacity 0.5s, transform 0.25s ease;
+  transition: opacity 0.5s, transform 0.25s ease, visibility 0s 0.5s;
   overscroll-behavior: contain;
 }
 
