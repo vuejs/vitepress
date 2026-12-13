@@ -118,6 +118,13 @@ describe('shared/shared url helpers', () => {
       expect(joinPath('/docs', 'guide')).toBe('/docsguide')
     })
 
+    test('only collapses slashes in the pathname', () => {
+      expect(
+        joinPath('/docs/', '/a//b?url=https://example.com/x//y#c//d')
+      ).toBe('/docs/a/b?url=https://example.com/x//y#c//d')
+      expect(joinPath('/docs/', '/a#c//d')).toBe('/docs/a#c//d')
+    })
+
     test('preserves the protocol of absolute url bases', () => {
       expect(joinPath('https://cdn.example.com/', '/guide/')).toBe(
         'https://cdn.example.com/guide/'

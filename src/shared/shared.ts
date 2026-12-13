@@ -74,7 +74,12 @@ export function relativePathToRoot(relativePath: string): string {
  */
 export function joinPath(base: string, path: string): string {
   const protocol = /^(?:[a-z]+:)?\/\//i.exec(base)?.[0] ?? ''
-  return protocol + `${base.slice(protocol.length)}${path}`.replace(/\/+/g, '/')
+  const joined = base.slice(protocol.length) + path
+  const suffix = joined.search(/[?#]/)
+  const end = suffix < 0 ? joined.length : suffix
+  return (
+    protocol + joined.slice(0, end).replace(/\/+/g, '/') + joined.slice(end)
+  )
 }
 
 export const VP_SOURCE_KEY = '[VP_SOURCE]'
