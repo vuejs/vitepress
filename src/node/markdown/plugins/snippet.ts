@@ -86,7 +86,7 @@ function createSnippetParser(srcDir: string): RuleBlock {
       ? path.join(srcDir, filepath.slice(separatorRE.test(filepath[1]) ? 2 : 1))
       : path.resolve(path.dirname(realPath ?? _path ?? '.'), filepath)
 
-    token.meta = { src, region }
+    token.meta = { src, region, filepath }
     token.markup = '```'
     token.map = [startLine, startLine + 1]
 
@@ -186,13 +186,15 @@ function createSnippetRenderer(
     const [tokens, idx, , env] = args
     const token = tokens[idx]
 
-    const { src, region } = (token.meta ?? {}) as {
+    const { src, region, filepath } = (token.meta ?? {}) as {
       src?: string
       region?: string
+      filepath?: string
     }
     if (!src) return renderFence(...args)
 
-    const { includes, relativePath } = (env ?? {}) as MarkdownEnv
+    const { includes, relativePath, shouldIgnoreDeadLink } = (env ??
+      {}) as MarkdownEnv
     includes?.push(src)
 
     const fail = (message: string): string => {
@@ -206,7 +208,10 @@ function createSnippetRenderer(
       content = readTextFileSync(src)
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
-      if (code === 'ENOENT') return fail(`Code snippet path not found: ${src}`)
+      if (code === 'ENOENT') {
+        if (filepath && shouldIgnoreDeadLink?.(filepath)) return ''
+        return fail(`Code snippet path not found: ${src}`)
+      }
       if (code === 'EISDIR')
         return fail(`Code snippet path is a directory: ${src}`)
       throw error

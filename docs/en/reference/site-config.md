@@ -581,6 +581,8 @@ export default {
 }
 ```
 
+The same rules apply to missing files imported as [code snippets](../guide/markdown#import-code-snippets): the path is matched as written (e.g. `./snippets/example.js`), and a matching missing file renders nothing instead of failing the build.
+
 ### mpa <Badge type="warning" text="experimental" />
 
 - Type: `boolean`
