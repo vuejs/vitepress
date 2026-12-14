@@ -809,8 +809,13 @@ export default {
   async transformPageData(pageData, { siteConfig }) {
     pageData.contributors = await getPageContributors(pageData.relativePath)
   }
+}
+```
 
-  // or return data to be merged
+Alternatively, return the data to merge:
+
+```ts
+export default {
   async transformPageData(pageData, { siteConfig }) {
     return {
       contributors: await getPageContributors(pageData.relativePath)
