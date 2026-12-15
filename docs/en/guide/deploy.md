@@ -269,21 +269,14 @@ Don't enable options like _Auto Minify_ for HTML code. It will remove comments f
 
 You can deploy a VitePress site as static assets on [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/) using the [`cf` CLI](https://developers.cloudflare.com/cf/) or Git-connected [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
 
-1. Install `cf` globally (or invoke it with `npx cf`):
+1. Install `cf` globally with a current Node.js LTS release (or invoke it with `npx cf@latest`) and sign in:
 
    ```sh
-   npm install --global cf
+   npm install --global cf@latest
+   cf auth login
    ```
 
-2. Build your site and let `cf init .` auto-configure the project for `docs/.vitepress/dist` (generating [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) and `dev`/`build`/`deploy` scripts), then deploy:
-
-   ```sh
-   npm run docs:build
-   cf init .
-   cf deploy
-   ```
-
-   You can preview the Worker locally with `cf dev`, or skip configuration entirely and deploy the built output directory directly:
+2. Build your site, then deploy the output directory directly:
 
    ```sh
    npm run docs:build
@@ -291,15 +284,15 @@ You can deploy a VitePress site as static assets on [Cloudflare Workers](https:/
    ```
 
    ::: tip
-   Because VitePress builds static files outside `cf`, run `npm run docs:build` before `cf deploy` (or combine them in your `package.json` `deploy` script).
+   Run `npm run docs:build` before each deployment. You can preview the build locally with `npm run docs:preview`.
    :::
 
 3. To deploy automatically on every Git push with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), connect your repository in the Cloudflare dashboard with:
 
    - **Build command:** `npm run docs:build`
-   - **Deploy command:** `npx cf deploy docs/.vitepress/dist` (or `npx cf deploy` if you ran `cf init .` and committed the generated config)
+   - **Deploy command:** `npx --yes cf@latest deploy docs/.vitepress/dist` (or `npx cf deploy docs/.vitepress/dist` with `cf` installed as a dev dependency)
 
-4. **(Optional) Custom 404 page:** VitePress generates a `404.html` file in `docs/.vitepress/dist`. To serve it for missing routes, add `assets.notFoundHandling` in `cloudflare.config.ts` (requires `"type": "module"` in `package.json`):
+4. **(Optional) Custom 404 page:** VitePress generates a `404.html` file in `docs/.vitepress/dist`. To serve it for missing routes, install `cf` locally (`npm install --save-dev cf@latest`) and create [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) at the project root with your Worker name. Set `"type": "module"` in `package.json` to avoid module warnings:
 
    ```ts [cloudflare.config.ts]
    import { defineConfig } from 'cf/config'
@@ -307,7 +300,7 @@ You can deploy a VitePress site as static assets on [Cloudflare Workers](https:/
    export default defineConfig({
      worker: {
        name: 'my-vitepress-docs',
-       compatibilityDate: '2026-11-27',
+       compatibilityDate: '2026-12-08',
        assets: {
          notFoundHandling: '404-page'
        }
