@@ -32,7 +32,7 @@ export const Content = inVaporMode
         watch(frontmatter, runCbs, { deep: true, flush: 'post' })
         const tag = props.as || 'div'
         const container = template(`<${tag}></${tag}>`)() as any
-        setInsertionState(container, null)
+        setInsertionState(container)
         const Wrapper = defineVaporComponent({
           setup() {
             onMounted(runCbs)
