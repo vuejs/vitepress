@@ -15,9 +15,9 @@ const staticHtmlRE = new RegExp(
   String.raw`\b(_?createStaticVNode\()(${staticHtml})(\s*,\s*\d+\s*\))`,
   'g'
 )
-// Only the compiler's third argument marks a pure-static Vapor template.
+// TemplateFlags.STATIC (2), optionally combined with ROOT (1).
 const vaporStaticHtmlRE = new RegExp(
-  String.raw`\b(_?template\()(${staticHtml})(\s*,\s*(?:true|false)\s*,\s*true\s*\))`,
+  String.raw`\b(_?template\()(${staticHtml})(\s*,\s*[23]\s*\))`,
   'g'
 )
 

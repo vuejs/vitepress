@@ -28,10 +28,10 @@ describe('node/utils/leanChunk', () => {
   })
 
   test('preserves code between static Vapor templates on one line', () => {
-    const code = `_template(${escaped}, false, true), mount(), _template(${single}, true, true)`
+    const code = `_template(${escaped}, 2), mount(), _template(${single}, 3)`
     const marked = injectStaticMarkers(code, true)
     expect(stripStaticContent(marked)).toBe(
-      '_template("", false, true), mount(), _template("", true, true)'
+      '_template("", 2), mount(), _template("", 3)'
     )
     expect(removeStaticMarkers(marked)).toBe(code)
   })

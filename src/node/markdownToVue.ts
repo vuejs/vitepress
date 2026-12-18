@@ -35,13 +35,11 @@ const cache = new LRUCache<string, MarkdownCompileResult>({
 })
 
 const scriptRE = /<\/script>/
-const scriptLangTsRE = /<\s*script[^>]*\blang=['"]ts['"][^>]*/
-const scriptSetupRE = /<\s*script[^>]*\bsetup\b[^>]*/
+const scriptLangRE = /<\s*script[^>]*\blang=['"]([jt]sx?)['"]/
+const scriptSetupRE = /<\s*script[^>]*\b(?:setup|vapor)\b[^>]*/
 const scriptClientRE = /<\s*script[^>]*\bclient\b[^>]*/
 const defaultExportRE = /((?:^|\n|;)\s*)export(\s*)default/
 const namedDefaultExportRE = /((?:^|\n|;)\s*)export(.+)as(\s*)default/
-const namedDefaultExportNameRE =
-  /(?:^|\n|;)\s*export\s*\{\s*([A-Za-z_$][\w$]*)\s+as\s+default\s*\}/
 
 let __pages: string[] = []
 let __dynamicRoutes = new Map<string, [string, string]>()
@@ -307,13 +305,14 @@ export async function createMarkdownToVueRenderFn(
       }
     }
 
+    const vapor = siteConfig.vue?.features?.vapor
     const vueSrc = [
       ...injectPageDataCode(
         sfcBlocks?.scripts.map((item) => item.content) ?? [],
         pageData,
-        siteConfig.vue?.features?.vapor
+        vapor
       ),
-      `<template><div>${html}</div></template>`,
+      `<template${vapor ? ' vapor' : ''}><div>${html}</div></template>`,
       ...(sfcBlocks?.styles.map((item) => item.content) ?? []),
       ...(sfcBlocks?.customBlocks.map((item) => item.content) ?? [])
     ].join('\n')
@@ -340,49 +339,29 @@ function injectPageDataCode(tags: string[], data: PageData, vapor?: boolean) {
     )
   })
 
-  const isUsingTS = tags.findIndex((tag) => scriptLangTsRE.test(tag)) > -1
+  const setup = tags.find((tag) => scriptSetupRE.test(tag))
+  const lang = (tags[existingScriptIndex] ?? setup)?.match(scriptLangRE)?.[1]
+  const langAttr = lang ? ` lang="${lang}"` : ''
   const defaultExportCode = `\nexport default {name:${JSON.stringify(
     data.relativePath
-  )}${vapor ? `,__vapor:true` : ``}}`
+  )}}`
 
   if (existingScriptIndex > -1) {
     const tagSrc = tags[existingScriptIndex]
-    // user has <script> tag inside markdown
-    // if it doesn't have export default it will error out on build
     const hasDefaultExport =
       defaultExportRE.test(tagSrc) || namedDefaultExportRE.test(tagSrc)
-    if (vapor && defaultExportRE.test(tagSrc)) {
-      const defaultExportVar = `__VP_VAPOR_DEFAULT_EXPORT__`
-      tags[existingScriptIndex] = tagSrc
-        .replace(defaultExportRE, `$1const ${defaultExportVar} =`)
-        .replace(
-          scriptRE,
-          () => `${code}
-${defaultExportVar}.__vapor = true
-export default ${defaultExportVar}</script>`
-        )
-    } else {
-      const namedDefaultMatch = vapor
-        ? tagSrc.match(namedDefaultExportNameRE)
-        : null
-      tags[existingScriptIndex] = tagSrc.replace(
-        scriptRE,
-        () =>
-          code +
-          (namedDefaultMatch
-            ? `\n${namedDefaultMatch[1]}.__vapor = true`
-            : hasDefaultExport
-              ? ``
-              : defaultExportCode) +
-          `</script>`
-      )
-    }
-  } else {
-    tags.unshift(
-      `<script ${
-        isUsingTS ? 'lang="ts"' : ''
-      }>${code}${defaultExportCode}</script>`
+    tags[existingScriptIndex] = tagSrc.replace(
+      scriptRE,
+      () => code + (hasDefaultExport ? '' : defaultExportCode) + '</script>'
     )
+  } else {
+    tags.unshift(`<script${langAttr}>${code}${defaultExportCode}</script>`)
+  }
+
+  // Vapor requires a setup block alongside the normal page data script.
+  // The template's vapor attribute keeps even an empty setup block in the SFC.
+  if (vapor && !setup) {
+    tags.push(`<script setup${langAttr}></script>`)
   }
 
   return tags

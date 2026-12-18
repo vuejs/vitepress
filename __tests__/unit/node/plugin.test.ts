@@ -20,11 +20,11 @@ describe('vitepress plugin', () => {
     )
     expect(staticMarkersPlugin.apply).toBe('build')
     const code = [
-      `const t0 = _template("<span>", false, true)`,
-      `const t1 = _template("<img src=\\"" + _imports_0 + "\\"srcset>", false, true)`,
-      `const t2 = _template("<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">", false, true)`,
-      `const t3 = _template("<div>", true)`,
-      `const t4 = _template("", false)`
+      `const t0 = _template("<span>", 2)`,
+      `const t1 = _template("<img src=\\"" + _imports_0 + "\\"srcset>", 2)`,
+      `const t2 = _template("<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">", 2)`,
+      `const t3 = _template("<div>", 1)`,
+      `const t4 = _template("")`
     ].join('\n')
     const generateBundle = plugin.generateBundle
 
@@ -49,23 +49,23 @@ describe('vitepress plugin', () => {
     })
 
     expect(transformed).toContain(
-      `const t0 = _template("__VP_STATIC_START__<span>__VP_STATIC_END__", false, true)`
+      `const t0 = _template("__VP_STATIC_START__<span>__VP_STATIC_END__", 2)`
     )
     expect(transformed).toContain(
-      `const t1 = _template("__VP_STATIC_START__<img src=\\"" + _imports_0 + "\\"srcset>__VP_STATIC_END__", false, true)`
+      `const t1 = _template("__VP_STATIC_START__<img src=\\"" + _imports_0 + "\\"srcset>__VP_STATIC_END__", 2)`
     )
     expect(transformed).toContain(
-      `const t2 = _template("__VP_STATIC_START__<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">__VP_STATIC_END__", false, true)`
+      `const t2 = _template("__VP_STATIC_START__<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">__VP_STATIC_END__", 2)`
     )
-    expect(transformed).toContain(`const t3 = _template("<div>", true)`)
-    expect(transformed).toContain(`const t4 = _template("", false)`)
+    expect(transformed).toContain(`const t3 = _template("<div>", 1)`)
+    expect(transformed).toContain(`const t4 = _template("")`)
 
     const chunk = createPageChunk(
       'guide',
       'guide.abc123.js',
       [
         transformed as string,
-        `const imported = _template("<p>imported component</p>", false, true)`
+        `const imported = _template("<p>imported component</p>", 2)`
       ].join('\n')
     )
 
@@ -87,31 +87,31 @@ describe('vitepress plugin', () => {
       fileName: 'guide.abc123.lean.js'
     })
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t0 = _template("", false, true)`
+      `const t0 = _template("", 2)`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t1 = _template("", false, true)`
+      `const t1 = _template("", 2)`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t2 = _template("", false, true)`
+      `const t2 = _template("", 2)`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t3 = _template("<div>", true)`
+      `const t3 = _template("<div>", 1)`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t4 = _template("", false)`
+      `const t4 = _template("")`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const imported = _template("<p>imported component</p>", false, true)`
+      `const imported = _template("<p>imported component</p>", 2)`
     )
     expect(bundle[chunk.fileName].code).toContain(
-      `const t0 = _template("<span>", false, true)`
+      `const t0 = _template("<span>", 2)`
     )
     expect(bundle[chunk.fileName].code).toContain(
-      `const t1 = _template("<img src=\\"" + _imports_0 + "\\"srcset>", false, true)`
+      `const t1 = _template("<img src=\\"" + _imports_0 + "\\"srcset>", 2)`
     )
     expect(bundle[chunk.fileName].code).toContain(
-      `const t2 = _template("<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">", false, true)`
+      `const t2 = _template("<img srcset=\\"" + _imports_0 + ' 1x, ' + _imports_1 + ' 2x' + "\\">", 2)`
     )
     expect(bundle[chunk.fileName].code).not.toContain(`__VP_STATIC_`)
   })

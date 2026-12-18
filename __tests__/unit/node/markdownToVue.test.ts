@@ -5,6 +5,7 @@ import path from 'node:path'
 import { resolveConfig, type SiteConfig } from 'node/config'
 import { disposeMdItInstance } from 'node/markdown/markdown'
 import { createMarkdownToVueRenderFn } from 'node/markdownToVue'
+import { compileScript, parse } from 'vue/compiler-sfc'
 
 describe('node/markdownToVue', () => {
   let root: string | undefined
@@ -200,70 +201,32 @@ describe('node/markdownToVue', () => {
 })
 
 describe('node/markdownToVue vapor', () => {
-  test('marks generated markdown default export as vapor when vue.features.vapor is enabled', async () => {
+  test.each([
+    ['plain markdown', ''],
+    ['default export', '<script>\nexport default { name: "Page" }\n</script>'],
+    [
+      'named default',
+      '<script>\nconst Page = {}\nexport { Page as default }\n</script>'
+    ],
+    ['JavaScript', '<script lang="js">export const n = 1</script>'],
+    ['empty setup', '<script setup></script>'],
+    ['TypeScript', '<script lang="ts">export const n: number = 1</script>'],
+    ['script setup', '<script setup lang="ts">const n: number = 1</script>'],
+    ['script vapor', '<script vapor>const n = 1</script>']
+  ])('compiles %s as a Vapor page', async (_, script) => {
     const render = await createRenderFn()
-
-    const { vueSrc } = await render('# Hello', `${process.cwd()}/index.md`)
-
-    expect(vueSrc).toMatchInlineSnapshot(`
-      "<script >
-      export const __pageData = JSON.parse("{\\"title\\":\\"Hello\\",\\"description\\":\\"\\",\\"frontmatter\\":{},\\"headers\\":[],\\"relativePath\\":\\"index.md\\",\\"filePath\\":\\"index.md\\"}")
-      export default {name:"index.md",__vapor:true}</script>
-      <template><div><h1 id="hello" tabindex="-1">Hello <a class="header-anchor" href="#hello" aria-label="Permalink to “Hello”">&#8203;</a></h1>
-      </div></template>"
-    `)
-  })
-
-  test('keeps existing markdown script setup when marking default export as vapor', async () => {
-    const render = await createRenderFn()
-
-    const { vueSrc } = await render(
-      `<script setup lang="ts">
-const label: string = 'Hello'
-</script>
-
-# {{ label }}`,
-      `${process.cwd()}/guide/index.md`
-    )
-
-    expect(vueSrc).toMatchInlineSnapshot(`
-      "<script lang="ts">
-      export const __pageData = JSON.parse("{\\"title\\":\\"{{ label }}\\",\\"description\\":\\"\\",\\"frontmatter\\":{},\\"headers\\":[],\\"relativePath\\":\\"guide/index.md\\",\\"filePath\\":\\"guide/index.md\\"}")
-      export default {name:"guide/index.md",__vapor:true}</script>
-      <script setup lang="ts">
-      const label: string = 'Hello'
-      </script>
-      <template><div><h1 id="label" tabindex="-1">{{ label }} <a class="header-anchor" href="#label" aria-label="Permalink to “{{ label }}”">&#8203;</a></h1>
-      </div></template>"
-    `)
-  })
-
-  test('marks existing markdown default export as vapor when vue.features.vapor is enabled', async () => {
-    const render = await createRenderFn()
-
-    const { vueSrc } = await render(
-      `<script>
-export default {
-  components: {}
-}
-</script>
-
-# Hello`,
-      `${process.cwd()}/tutorial/index.md`
-    )
-
-    expect(vueSrc).toMatchInlineSnapshot(`
-      "<script>
-      const __VP_VAPOR_DEFAULT_EXPORT__ = {
-        components: {}
-      }
-
-      export const __pageData = JSON.parse("{\\"title\\":\\"Hello\\",\\"description\\":\\"\\",\\"frontmatter\\":{},\\"headers\\":[],\\"relativePath\\":\\"tutorial/index.md\\",\\"filePath\\":\\"tutorial/index.md\\"}")
-      __VP_VAPOR_DEFAULT_EXPORT__.__vapor = true
-      export default __VP_VAPOR_DEFAULT_EXPORT__</script>
-      <template><div><h1 id="hello" tabindex="-1">Hello <a class="header-anchor" href="#hello" aria-label="Permalink to “Hello”">&#8203;</a></h1>
-      </div></template>"
-    `)
+    const filename = `${process.cwd()}/index.md`
+    const { vueSrc } = await render(`${script}\n\n# Hello`, filename)
+    const { descriptor, errors } = parse(vueSrc, { filename })
+    expect(errors).toEqual([])
+    expect(descriptor.vapor).toBe(true)
+    const { content } = compileScript(descriptor, {
+      id: 'page',
+      inlineTemplate: true
+    })
+    expect(content).toMatch(/__vapor: true|defineVaporComponent/)
+    expect(content).toContain('export const __pageData')
+    if (script.includes('const n')) expect(content).toContain('const n')
   })
 })
 

@@ -109,7 +109,7 @@
     "minisearch": "^7.2.0",
     "shiki": "^4.6.0",
     "vite": "^8.4.1",
-    "vue": "https://pkg.pr.new/vue@f46b5e8"
+    "vue": "v3.6.0-rc.20"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

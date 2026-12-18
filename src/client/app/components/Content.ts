@@ -40,9 +40,12 @@ export const Content = inVaporMode
             onUpdated(runCbs)
             onUnmounted(runCbs)
             return createIf(
-              () => route.component,
-              () => createComponent(route.component! as any),
-              () => template('404 Page Not Found')()
+              () => (route.component ? 0 : 1),
+              (branch) =>
+                branch === 0
+                  ? createComponent(route.component! as any)
+                  : template('404 Page Not Found')(),
+              2 /* VaporIfFlags.CHAIN */
             )
           }
         })
