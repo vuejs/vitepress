@@ -189,7 +189,7 @@ function isEditingContent(event: KeyboardEvent): boolean {
         v-if="loaded"
         :algolia-options
         :open-request
-        @beforeMount="actuallyLoaded = true"
+        @vue:beforeMount="actuallyLoaded = true"
       />
     </template>
     <template v-else-if="provider === 'local'">
