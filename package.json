@@ -99,7 +99,7 @@
     "@iconify-json/simple-icons": "^1.2.105",
     "@shikijs/transformers": "^4.6.0",
     "@types/markdown-it": "^14.2.0",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "https://pkg.pr.new/@vitejs/plugin-vue@5b7bd3b",
     "@vue/devtools-api": "^8.2.1",
     "@vue/shared": "^3.5.47",
     "@vueuse/core": "^15.1.0",
@@ -109,7 +109,7 @@
     "minisearch": "^7.2.0",
     "shiki": "^4.6.0",
     "vite": "^8.4.1",
-    "vue": "^3.5.47"
+    "vue": "v3.6.0-rc.20"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

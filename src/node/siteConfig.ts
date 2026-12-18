@@ -27,6 +27,13 @@ export type RawConfigExports<ThemeConfig = any> =
   | Awaitable<UserConfig<ThemeConfig>>
   | (() => Awaitable<UserConfig<ThemeConfig>>)
 
+export interface VitePressVuePluginOptions extends VuePluginOptions {
+  /**
+   * Install Vue's Vapor interop plugin for mixed VDOM and Vapor components.
+   */
+  vaporInterop?: boolean
+}
+
 /**
  * Context passed to the `transformHead` and `transformHtml` build hooks.
  */
@@ -225,7 +232,7 @@ export interface UserConfig<
   /**
    * Options passed to `@vitejs/plugin-vue`.
    */
-  vue?: VuePluginOptions
+  vue?: VitePressVuePluginOptions
   /**
    * Vite config to merge with the default one. `configFile` can point
    * to an additional vite config file to load, or be `false` to load

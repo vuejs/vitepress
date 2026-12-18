@@ -76,6 +76,9 @@ const isPageChunk = <T extends Rolldown.OutputChunk | Rolldown.RenderedChunk>(
 
 const cleanUrl = (url: string): string => url.replace(/[?#].*$/s, '')
 
+const isMarkdownModule = (id: string): boolean =>
+  cleanUrl(normalizePath(id)).endsWith('.md')
+
 // per-page metadata collected during transform, keyed by relativePath
 export interface PageMeta {
   lastUpdated?: number
@@ -101,13 +104,15 @@ export async function createVitePressPlugin(
     cleanUrls
   } = siteConfig
 
+  const { vaporInterop, ...vuePluginOptions } = userVuePluginOptions ?? {}
+  const isVaporMode = !!vuePluginOptions.features?.vapor
   let markdownToVue: Awaited<ReturnType<typeof createMarkdownToVueRenderFn>>
 
   // lazy require plugin-vue to respect NODE_ENV in @vue/compiler-x
   const vuePlugin = await import('@vitejs/plugin-vue').then((r) =>
     r.default({
       include: /\.(?:vue|md)$/,
-      ...userVuePluginOptions
+      ...vuePluginOptions
     })
   )
 
@@ -160,7 +165,9 @@ export async function createVitePressPlugin(
           __CARBON__: !!site.themeConfig?.carbonAds,
           __ASSETS_DIR__: JSON.stringify(siteConfig.assetsDir),
           __ASSETS_BASE__: JSON.stringify(siteConfig.assetsBase ?? ''),
-          __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: !!process.env.DEBUG
+          __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: !!process.env.DEBUG,
+          __VAPOR__: isVaporMode,
+          __VAPOR_INTEROP__: !!vaporInterop
         },
         optimizeDeps: {
           // force include vue to avoid duplicated copies when linked + optimized
@@ -359,16 +366,6 @@ export async function createVitePressPlugin(
       }
     },
 
-    renderChunk(code, chunk) {
-      if (!ssr && isPageChunk(chunk)) {
-        // For each page chunk, inject marker for start/end of static strings.
-        // we do this here because in generateBundle the chunks would have been
-        // minified and we won't be able to safely locate the strings.
-        return injectStaticMarkers(code)
-      }
-      return null
-    },
-
     generateBundle: {
       order: ssr ? null : 'post',
       handler(_options, bundle) {
@@ -448,6 +445,20 @@ export async function createVitePressPlugin(
     }
   }
 
+  const staticMarkersPlugin: Plugin = {
+    name: 'vitepress:static-markers',
+    apply: 'build',
+    transform(code, id) {
+      if (ssr || !isMarkdownModule(id)) return null
+
+      // Mark only the compiled .md module before bundling. A page chunk can
+      // also contain imported components that are not rendered during SSR, so
+      // stripping the whole chunk would remove HTML they need for later mount.
+      const transformed = injectStaticMarkers(code, isVaporMode)
+      return transformed === code ? null : transformed
+    }
+  }
+
   const hmrFix: Plugin = {
     name: 'vitepress:hmr-fix',
     async hotUpdate({ file, type, modules: existingMods }) {
@@ -485,6 +496,7 @@ export async function createVitePressPlugin(
     vitePressPlugin,
     rewritesPlugin(siteConfig),
     vuePlugin,
+    staticMarkersPlugin,
     hmrFix,
     webFontsPlugin(siteConfig.useWebFonts),
     ...(userViteConfig?.plugins || []),

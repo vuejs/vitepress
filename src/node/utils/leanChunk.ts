@@ -1,23 +1,23 @@
-// Page chunks are emitted twice: the full chunk, and a "lean" one for the
-// initial load in which the html of every `createStaticVNode(...)` call is
-// replaced with an empty string — it is already in the server-rendered page,
-// and hydrating it only needs the node count. The html is marked in
-// `renderChunk`, before minification would make it unsafe to locate, and cut
-// out in `generateBundle`. Matching it with a regexp relies on the specific
-// output of Vue's compiler and the bundler's printer, a reasonable trade-off
-// considering the massive perf win over a full AST parse.
+// The lean page chunk hydrates existing HTML. Mark static HTML in the
+// compiled markdown module before bundling, then strip it in generateBundle.
+// Imported components may mount later and still need their own static HTML.
 
 // a double- or single-quoted string literal, escapes included
 const stringLiteral = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'/.source
 
-// the html argument of `createStaticVNode`: one string literal, or several
+// the static html argument: one string literal, or several
 // joined with `+` around hoisted asset imports (vue emits
 // `"<img src=\"" + _imports_0 + "\">"`, and the bundler may inline such a
-// constant as one more literal). Each literal is matched up to its own closing
-// quote: rolldown can print several calls on one line, and running to the
-// line's last quote used to swallow the code between them (#5553).
+// constant as one more literal). Match each literal up to its own closing
+// quote to preserve code between calls on the same line (#5553).
+const staticHtml = String.raw`(?:${stringLiteral})(?:\s*\+\s*(?:[\w$]+\s*\+\s*)*(?:${stringLiteral}))*`
 const staticHtmlRE = new RegExp(
-  String.raw`\bcreateStaticVNode\(((?:${stringLiteral})(?:\s*\+\s*(?:[\w$]+\s*\+\s*)*(?:${stringLiteral}))*)\s*,\s*(\d+)\s*\)`,
+  String.raw`\b(_?createStaticVNode\()(${staticHtml})(\s*,\s*\d+\s*\))`,
+  'g'
+)
+// TemplateFlags.STATIC (2), optionally combined with ROOT (1).
+const vaporStaticHtmlRE = new RegExp(
+  String.raw`\b(_?template\()(${staticHtml})(\s*,\s*[23]\s*\))`,
   'g'
 )
 
@@ -25,11 +25,11 @@ const staticHtmlRE = new RegExp(
 const staticStripRE = /['"`]__VP_STATIC_START__[^]*?__VP_STATIC_END__['"`]/g
 const staticRestoreRE = /__VP_STATIC_(START|END)__/g
 
-export function injectStaticMarkers(code: string): string {
+export function injectStaticMarkers(code: string, vapor = false): string {
   return code.replace(
-    staticHtmlRE,
-    (_, html: string, count: string) =>
-      `createStaticVNode(${html[0]}__VP_STATIC_START__${html.slice(1, -1)}__VP_STATIC_END__${html.slice(-1)}, ${count})`
+    vapor ? vaporStaticHtmlRE : staticHtmlRE,
+    (_, start: string, html: string, end: string) =>
+      `${start}${html[0]}__VP_STATIC_START__${html.slice(1, -1)}__VP_STATIC_END__${html.slice(-1)}${end}`
   )
 }
 
