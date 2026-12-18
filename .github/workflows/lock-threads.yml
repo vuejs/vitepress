@@ -2,7 +2,7 @@ name: Lock Threads
 
 on:
   schedule:
-    - cron: 38 4 * * *
+    - cron: 30 4 * * *
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
     if: github.repository == 'vuejs/vitepress'
     runs-on: ubuntu-latest
     steps:
-      - uses: dessant/lock-threads@v5
+      - uses: dessant/lock-threads@v6.0.2
         with:
           issue-inactive-days: 7
           pr-inactive-days: 7

@@ -1,17 +1,18 @@
+import { useRoute } from 'vitepress'
 import type { DefaultTheme } from 'vitepress/theme'
 import {
   computed,
+  nextTick,
   onMounted,
   onUnmounted,
   ref,
   watch,
   watchEffect,
-  watchPostEffect,
   type ComputedRef
 } from 'vue'
+
 import { isActive } from '../../shared'
 import { hasActiveLink as containsActiveLink } from '../support/sidebar'
-import { useData } from './data'
 
 const isOpen = ref(false)
 
@@ -68,7 +69,7 @@ export function useSidebarControl() {
 export function useSidebarItemControl(
   item: ComputedRef<DefaultTheme.SidebarItem>
 ) {
-  const { page, hash } = useData()
+  const route = useRoute()
 
   const collapsed = ref(false)
 
@@ -81,20 +82,54 @@ export function useSidebarItemControl(
   })
 
   const isActiveLink = ref(false)
-  const updateIsActiveLink = () => {
-    isActiveLink.value = isActive(page.value.relativePath, item.value.link)
+  const hasActiveLink = ref(false)
+
+  function updateActiveLink(skipHashCheck = false): void {
+    if (item.value.link) {
+      isActiveLink.value = isActive(
+        route.data.relativePath,
+        route.hash,
+        item.value.link,
+        false,
+        skipHashCheck
+      )
+    } else {
+      isActiveLink.value = false
+    }
+    if (isActiveLink.value) {
+      hasActiveLink.value = true
+      nextTick(() => (collapsed.value = false))
+      return
+    }
+    if (!item.value.items) {
+      hasActiveLink.value = false
+      return
+    }
+    hasActiveLink.value = containsActiveLink(
+      route.data.relativePath,
+      route.hash,
+      item.value.items,
+      skipHashCheck
+    )
+    if (hasActiveLink.value) {
+      nextTick(() => (collapsed.value = false))
+    }
   }
 
-  watch([page, item, hash], updateIsActiveLink)
-  onMounted(updateIsActiveLink)
+  // runs during setup so active classes render in SSR output too; the hash
+  // isn't known on the server (and may differ at hydration), so it's skipped
+  // until mounted
+  updateActiveLink(true)
 
-  const hasActiveLink = computed(() => {
-    if (isActiveLink.value) {
-      return true
-    }
+  watch([item, route], () => updateActiveLink())
+  onMounted(() => updateActiveLink())
 
-    return item.value.items
-      ? containsActiveLink(page.value.relativePath, item.value.items)
+  // exact match only, unlike isActiveLink which skips the hash check before
+  // mount — links that differ only in hash must not claim aria-current in
+  // SSR output
+  const isCurrentLink = computed(() => {
+    return item.value.link
+      ? isActive(route.data.relativePath, route.hash, item.value.link)
       : false
   })
 
@@ -106,11 +141,7 @@ export function useSidebarItemControl(
     collapsed.value = !!(collapsible.value && item.value.collapsed)
   })
 
-  watchPostEffect(() => {
-    ;(isActiveLink.value || hasActiveLink.value) && (collapsed.value = false)
-  })
-
-  function toggle() {
+  function toggle(): void {
     if (collapsible.value) {
       collapsed.value = !collapsed.value
     }
@@ -120,8 +151,9 @@ export function useSidebarItemControl(
     collapsed,
     collapsible,
     isLink,
-    isActiveLink,
-    hasActiveLink,
+    isActiveLink: isActiveLink as ComputedRef<boolean>,
+    isCurrentLink,
+    hasActiveLink: hasActiveLink as ComputedRef<boolean>,
     hasChildren,
     toggle
   }

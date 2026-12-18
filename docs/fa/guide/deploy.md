@@ -76,7 +76,7 @@ Cache-Control: max-age=31536000,immutable
 
 توجه: فایل `_headers` باید در [دایرکتوری عمومی](./asset-handling#the-public-directory) قرار گیرد - در این مورد، `docs/public/_headers` - تا کپی شود بطور صحیح به دایرکتوری خروجی.
 
-[مستندات سربرگ‌های سفارشی Netlify](https://docs.netlify.com/routing/headers/)
+[مستندات سربرگ‌های سفارشی Netlify](https://docs.netlify.com/manage/routing/headers/)
 
 :::
 
@@ -100,7 +100,7 @@ Cache-Control: max-age=31536000,immutable
 
 توجه: فایل `vercel.json` باید در ریشه مخزن شما قرار گیرد.
 
-[مستندات Vercel در مورد پیکربندی سربرگ‌ها](https://vercel.com/docs/concepts/projects/project-configuration#headers)
+[مستندات Vercel در مورد پیکربندی سربرگ‌ها](https://vercel.com/docs/project-configuration#headers)
 
 :::
 
@@ -189,7 +189,7 @@ Cache-Control: max-age=31536000,immutable
            uses: actions/deploy-pages@v4
    ```
 
-::: warning هشدار
+   ::: warning هشدار
    مطمئن شوید که گزینه `base` در ویت‌پرس به‌درستی پیکربندی شده است. برای اطلاعات بیشتر به [تنظیم مسیر پایه عمومی](#setting-a-public-base-path) مراجعه کنید.
    :::
 
@@ -222,7 +222,7 @@ Cache-Control: max-age=31536000,immutable
 
 ### Azure
 
-1. دستورالعمل [رسمی](https://docs.microsoft.com/en-us/azure/static-web-apps/build-configuration) را دنبال کنید.
+1. دستورالعمل [رسمی](https://learn.microsoft.com/azure/static-web-apps/build-configuration) را دنبال کنید.
 
 2. این مقادیر را در فایل پیکربندی خود تنظیم کنید (و مواردی که نیازی به آن‌ها ندارید، مانند `api_location` را حذف کنید):
 
@@ -287,7 +287,7 @@ Cache-Control: max-age=31536000,immutable
 
 ### Stormkit
 
-شما می‌توانید پروژه ویت‌پرس خود را به [Stormkit](https://www.stormkit.io) با دنبال کردن این [دستورالعمل‌ها](https://stormkit.io/blog/how-to-deploy-vitepress) انتشار دهید.
+شما می‌توانید پروژه ویت‌پرس خود را به [Stormkit](https://www.stormkit.io) با دنبال کردن این [دستورالعمل‌ها](https://www.stormkit.io/blog/how-to-deploy-vitepress) انتشار دهید.
 
 ### Surge
 

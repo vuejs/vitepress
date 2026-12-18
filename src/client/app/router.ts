@@ -1,17 +1,10 @@
 import type { Component, InjectionKey } from 'vue'
 import { inject, markRaw, nextTick, reactive, readonly } from 'vue'
-import type { Awaitable, PageData, PageDataPayload } from '../shared'
+
+import type { Awaitable, PageData, PageDataPayload, Route } from '../shared'
 import { notFoundPageData, treatAsHtml } from '../shared'
 import { siteDataRef } from './data'
-import { inBrowser, withBase } from './utils'
-
-export interface Route {
-  path: string
-  hash: string
-  query: string
-  data: PageData
-  component: Component | null
-}
+import { inBrowser, runtimeBase, withBase } from './utils'
 
 export interface Router {
   /**
@@ -130,7 +123,7 @@ export function createRouter(
         if (inBrowser) {
           nextTick(() => {
             let actualPathname =
-              siteDataRef.value.base +
+              runtimeBase() +
               __pageData.relativePath.replace(/(?:(^|\/)index)?\.md$/, '$1')
 
             if (!siteDataRef.value.cleanUrls && !actualPathname.endsWith('/')) {
@@ -160,7 +153,7 @@ export function createRouter(
       // the updated pageToHash map and fetch again.
       if (!isRetry) {
         try {
-          const res = await fetch(siteDataRef.value.base + 'hashmap.json')
+          const res = await fetch(runtimeBase() + 'hashmap.json')
           ;(window as any).__VP_HASH_MAP__ = await res.json()
           await loadPage(href, { scrollPosition, isRetry: true, initialLoad })
           return
@@ -175,7 +168,7 @@ export function createRouter(
           ? route.path
               .replace(/(^|\/)$/, '$1index')
               .replace(/(\.html)?$/, '.md')
-              .slice(siteDataRef.value.base.length)
+              .slice(runtimeBase().length)
           : '404.md'
         route.data = { ...notFoundPageData, relativePath }
         syncRouteQueryAndHash(targetLoc)
@@ -211,26 +204,10 @@ export function createRouter(
         }
 
         const link = e.target.closest<HTMLAnchorElement | SVGAElement>('a')
-        if (
-          !link ||
-          link.closest('.vp-raw') ||
-          link.hasAttribute('download') ||
-          link.hasAttribute('target')
-        ) {
-          return
-        }
-
-        const linkHref =
-          link.getAttribute('href') ??
-          (link instanceof SVGAElement ? link.getAttribute('xlink:href') : null)
-        if (linkHref == null) return
-
-        const { href, origin, pathname } = new URL(linkHref, link.baseURI)
-        const currentLoc = new URL(location.href) // copy to keep old data
-        // only intercept inbound html links
-        if (origin === currentLoc.origin && treatAsHtml(pathname)) {
+        const url = link && getRoutableLinkUrl(link)
+        if (url) {
           e.preventDefault()
-          router.go(href)
+          router.go(url.href)
         }
       },
       { capture: true }
@@ -311,6 +288,33 @@ export function scrollTo(hash: string, scrollPosition = 0) {
   requestAnimationFrame(scrollToTarget)
 }
 
+/**
+ * Resolves the URL of a link the router handles on the client side, or `null`
+ * if it's left to the browser (explicit `target`, `download`, `.vp-raw`,
+ * other origins, non-html files).
+ */
+export function getRoutableLinkUrl(
+  link: HTMLAnchorElement | SVGAElement
+): URL | null {
+  if (
+    link.closest('.vp-raw') ||
+    link.hasAttribute('download') ||
+    link.hasAttribute('target')
+  ) {
+    return null
+  }
+
+  const href =
+    link.getAttribute('href') ??
+    (link instanceof SVGAElement ? link.getAttribute('xlink:href') : null)
+  if (href == null) return null
+
+  const url = new URL(href, link.baseURI)
+  return url.origin === location.origin && treatAsHtml(url.pathname)
+    ? url
+    : null
+}
+
 function handleHMR(route: Route): void {
   // update route.data on HMR updates of active page
   if (import.meta.hot) {
@@ -325,7 +329,7 @@ function shouldHotReload(payload: PageDataPayload): boolean {
   const payloadPath = payload.path.replace(/(?:(^|\/)index)?\.md$/, '$1')
   const locationPath = location.pathname
     .replace(/(?:(^|\/)index)?\.html$/, '')
-    .slice(siteDataRef.value.base.length - 1)
+    .slice(runtimeBase().length - 1)
   return payloadPath === locationPath
 }
 

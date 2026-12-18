@@ -1,9 +1,11 @@
-import { describe, expect, test, vi } from 'vitest'
-import type { Plugin, PluginOption, Rollup } from 'vite'
-import { createVitePressPlugin } from '../../../src/node/plugin'
-import type { SiteConfig } from '../../../src/node/siteConfig'
+import type { Plugin, PluginOption, Rolldown } from 'vite'
+
+import { createVitePressPlugin } from 'node/plugin'
+import type { SiteConfig } from 'node/siteConfig'
 
 describe('vitepress plugin', () => {
+  const id = `${process.cwd()}/guide.md?vue&type=template`
+
   test('strips only markdown-owned vapor static template payloads in lean chunks', async () => {
     const pageToHashMap: Record<string, string> = {}
     const plugins = await createVitePressPlugin(
@@ -40,11 +42,11 @@ describe('vitepress plugin', () => {
       typeof staticMarkersPlugin.transform === 'function'
         ? staticMarkersPlugin.transform
         : staticMarkersPlugin.transform.handler
-    const transformed = transformHandler.call(
-      {} as never,
-      code,
-      `${process.cwd()}/guide.md?vue&type=template`
-    )
+    const transformed = transformHandler.call({} as never, code, id, {
+      moduleType: 'js',
+      rawId: id,
+      attributes: {}
+    })
 
     expect(transformed).toContain(
       `const t0 = _template("__VP_STATIC_START__<span>__VP_STATIC_END__", false, true)`
@@ -146,12 +148,13 @@ describe('vitepress plugin', () => {
         : staticMarkersPlugin.transform.handler
     const transformed = transformHandler.call(
       {} as never,
-      `const t0 = createStaticVNode("<p>markdown</p>", 1)`,
-      `${process.cwd()}/guide.md?vue&type=template`
+      `const t0 = _createStaticVNode("<p>markdown</p>", 1)`,
+      id,
+      { moduleType: 'js', rawId: id, attributes: {} }
     )
 
     expect(transformed).toContain(
-      `const t0 = createStaticVNode("__VP_STATIC_START__<p>markdown</p>__VP_STATIC_END__", 1)`
+      `const t0 = _createStaticVNode("__VP_STATIC_START__<p>markdown</p>__VP_STATIC_END__", 1)`
     )
 
     const chunk = createPageChunk(
@@ -175,13 +178,13 @@ describe('vitepress plugin', () => {
     )
 
     expect(emitFile.mock.calls[0][0].source).toContain(
-      `const t0 = createStaticVNode("", 1)`
+      `const t0 = _createStaticVNode("", 1)`
     )
     expect(emitFile.mock.calls[0][0].source).toContain(
       `const imported = createStaticVNode("<p>imported component</p>", 1)`
     )
     expect(bundle[chunk.fileName].code).toContain(
-      `const t0 = createStaticVNode("<p>markdown</p>", 1)`
+      `const t0 = _createStaticVNode("<p>markdown</p>", 1)`
     )
     expect(bundle[chunk.fileName].code).not.toContain(`__VP_STATIC_`)
   })
@@ -191,7 +194,7 @@ function createPageChunk(
   name: string,
   fileName: string,
   code: string
-): Rollup.OutputChunk & { facadeModuleId: string } {
+): Rolldown.OutputChunk & { facadeModuleId: string } {
   return {
     type: 'chunk',
     code,
@@ -212,12 +215,13 @@ function createPageChunk(
     preliminaryFileName: fileName,
     referencedFiles: [],
     sourcemapFileName: null
-  } as unknown as Rollup.OutputChunk & { facadeModuleId: string }
+  } as unknown as Rolldown.OutputChunk & { facadeModuleId: string }
 }
 
 function createSiteConfig(): SiteConfig {
   return {
     __dirty: true,
+    assetsDir: '.',
     pages: [],
     dynamicRoutes: [],
     rewrites: { map: {}, inv: {} },

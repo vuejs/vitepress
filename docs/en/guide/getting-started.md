@@ -12,7 +12,7 @@ You can try VitePress directly in your browser on [StackBlitz](https://vitepress
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) version 20 or higher.
+- [Node.js](https://nodejs.org/) version 22 or higher.
 - Terminal for accessing VitePress via its command line interface (CLI).
 - Text Editor with [Markdown](https://en.wikipedia.org/wiki/Markdown) syntax support.
   - [VSCode](https://code.visualstudio.com/) is recommended, along with the [official Vue extension](https://marketplace.visualstudio.com/items?itemName=Vue.volar).
@@ -37,11 +37,19 @@ $ yarn add -D vitepress@next vue
 $ bun add -D vitepress@next
 ```
 
+```sh [vlt]
+$ vlt install -D vitepress@next
+```
+
+```sh [deno]
+$ deno add -D vitepress@next
+```
+
 :::
 
 ::: tip NOTE
 
-VitePress is an ESM-only package. Don't use `require()` to import it, and make sure your nearest `package.json` contains `"type": "module"`, or change the file extension of your relevant files like `.vitepress/config.js` to `.mjs`/`.mts`. Refer to [Vite's troubleshooting guide](http://vitejs.dev/guide/troubleshooting.html#this-package-is-esm-only) for more details. Also, inside async CJS contexts, you can use `await import('vitepress')` instead.
+VitePress is an ESM-only package. Don't use `require()` to import it, and make sure your nearest `package.json` contains `"type": "module"`, or change the file extension of your relevant files like `.vitepress/config.js` to `.mjs`/`.mts`. Refer to [Vite's troubleshooting guide](https://vite.dev/guide/troubleshooting.html#this-package-is-esm-only) for more details. Also, inside async CJS contexts, you can use `await import('vitepress')` instead.
 
 :::
 
@@ -65,6 +73,10 @@ $ yarn vitepress init
 
 ```sh [bun]
 $ bun vitepress init
+```
+
+```sh [vlt]
+$ vlx vitepress init
 ```
 
 :::
@@ -162,6 +174,10 @@ $ yarn docs:dev
 $ bun run docs:dev
 ```
 
+```sh [vlt]
+$ vlt run docs:dev
+```
+
 :::
 
 Instead of npm scripts, you can also invoke VitePress directly with:
@@ -182,6 +198,10 @@ $ yarn vitepress dev docs
 
 ```sh [bun]
 $ bun vitepress dev docs
+```
+
+```sh [vlt]
+$ vlx vitepress dev docs
 ```
 
 :::

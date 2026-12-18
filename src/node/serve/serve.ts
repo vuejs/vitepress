@@ -1,24 +1,17 @@
-import compression from '@polka/compression'
-import fs from 'fs-extra'
+import { once } from 'node:events'
 import path from 'node:path'
+
+import compression from '@polka/compression'
 import polka, { type IOptions } from 'polka'
 import sirv from 'sirv'
-import { resolveConfig } from '../config'
 
-function trimChar(str: string, char: string) {
-  while (str.charAt(0) === char) {
-    str = str.substring(1)
-  }
-
-  while (str.charAt(str.length - 1) === char) {
-    str = str.substring(0, str.length - 1)
-  }
-
-  return str
-}
+import { normalizeAssetsBase, resolveConfig } from '../config'
+import { EXTERNAL_URL_RE, isRelativeBase } from '../shared'
+import { readFile } from '../utils/fs'
 
 export interface ServeOptions {
   base?: string
+  assetsBase?: string
   root?: string
   port?: number
 }
@@ -26,14 +19,36 @@ export interface ServeOptions {
 export async function serve(options: ServeOptions = {}) {
   const port = options.port ?? 4173
   const config = await resolveConfig(options.root, 'serve', 'production')
-  const base = trimChar(options?.base ?? config?.site?.base ?? '', '/')
+
+  const assetsBase =
+    typeof options.assetsBase === 'string'
+      ? normalizeAssetsBase(options.assetsBase)
+      : config.assetsBase
+
+  let rawBase =
+    (typeof options.base === 'string' ? options.base : undefined) ??
+    config?.site?.base ??
+    '/'
+  if (isRelativeBase(rawBase)) {
+    // a relative base works at any mount point; serve it at the root
+    rawBase = '/'
+  } else if (EXTERNAL_URL_RE.test(rawBase)) {
+    rawBase = new URL(rawBase, 'http://a.com').pathname
+  }
+  const base = rawBase.replace(/^\/+|\/+$/g, '')
 
   const notAnAsset = (pathname: string) =>
     !pathname.includes(`/${config.assetsDir}/`)
-  const notFound = fs.readFileSync(path.resolve(config.outDir, './404.html'))
+  const notFound = await readFile(path.resolve(config.outDir, './404.html'))
   const onNoMatch: IOptions['onNoMatch'] = (req, res) => {
+    if (base && req.path === '/') {
+      res.statusCode = 302
+      res.setHeader('location', `/${base}/`)
+      res.end()
+      return
+    }
     res.statusCode = 404
-    if (notAnAsset(req.path)) res.write(notFound.toString())
+    if (notAnAsset(req.path)) res.write(notFound)
     res.end()
   }
 
@@ -51,19 +66,37 @@ export async function serve(options: ServeOptions = {}) {
     }
   })
 
-  if (base) {
-    return polka({ onNoMatch })
-      .use(base, compress, serve)
-      .listen(port, () => {
-        config.logger.info(
-          `Built site served at http://localhost:${port}/${base}/`
-        )
-      })
-  } else {
-    return polka({ onNoMatch })
-      .use(compress, serve)
-      .listen(port, () => {
-        config.logger.info(`Built site served at http://localhost:${port}/`)
-      })
+  const app = polka({ onNoMatch })
+
+  if (assetsBase) {
+    if (EXTERNAL_URL_RE.test(assetsBase)) {
+      config.logger.info(
+        `assetsBase is external (${assetsBase}) — assets will be ` +
+          `requested from that URL, not from this preview server.`
+      )
+    } else {
+      // mirror the asset subtree at the configured prefix
+      const assetsPath = `${assetsBase}${config.assetsDir}`.replace(/\/+$/, '')
+      app.use(
+        assetsPath,
+        compress,
+        sirv(path.join(config.outDir, config.assetsDir), {
+          etag: true,
+          maxAge: 31536000,
+          immutable: true
+        })
+      )
+    }
   }
+
+  if (base) app.use(base, compress, serve)
+  else app.use(compress, serve)
+
+  app.listen(port)
+  await once(app.server, 'listening')
+  config.logger.info(
+    `Built site served at http://localhost:${port}/${base ? `${base}/` : ''}`
+  )
+
+  return app
 }

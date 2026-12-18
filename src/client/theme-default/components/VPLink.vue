@@ -1,15 +1,18 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
+
 import { isLinkExternal, normalizeLink } from '../support/utils'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   tag?: string
   href?: string
   noIcon?: boolean
   external?: boolean
   target?: string
   rel?: string
-}>()
+}>(), {
+  external: undefined
+})
 
 const tag = computed(() => props.tag ?? (props.href ? 'a' : 'span'))
 const isExternal = computed(() =>
@@ -33,3 +36,9 @@ const isExternal = computed(() =>
     <slot />
   </component>
 </template>
+
+<style scoped>
+.vp-external-link-icon::after {
+  color: var(--vp-c-text-3);
+}
+</style>

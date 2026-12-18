@@ -1,9 +1,37 @@
 import type { Options as _MiniSearchOptions } from 'minisearch'
+import type { ComputedRef, ShallowRef } from 'vue'
+
 import type { DocSearchProps } from './docsearch.js'
 import type { LocalSearchTranslations } from './local-search.js'
-import type { Header, PageData } from './shared.js'
+import type { Header, PageData, Route, VitePressData } from './shared.js'
 
 export namespace DefaultTheme {
+  /**
+   * The layout state returned by `useLayout` from `vitepress/theme`.
+   */
+  export interface Layout {
+    isHome: ComputedRef<boolean>
+
+    sidebar: Readonly<ShallowRef<SidebarItem[]>>
+    sidebarGroups: ComputedRef<SidebarItem[]>
+    hasSidebar: ComputedRef<boolean>
+    isSidebarEnabled: ComputedRef<boolean>
+
+    hasAside: ComputedRef<boolean>
+    leftAside: ComputedRef<boolean>
+
+    /**
+     * The outline headers of the current page.
+     */
+    headers: Readonly<ShallowRef<OutlineItem[]>>
+    /**
+     * Whether the current page has a local nav. Local nav is shown when the
+     * "outline" is present in the page. However, note that the actual
+     * local nav visibility depends on the screen width as well.
+     */
+    hasLocalNav: ComputedRef<boolean>
+  }
+
   export interface Config {
     /**
      * The logo file of the site.
@@ -31,13 +59,6 @@ export namespace DefaultTheme {
     outline?: Outline | Outline['level'] | false
 
     /**
-     * @deprecated Use `outline.label` instead.
-     *
-     * @default 'On this page'
-     */
-    outlineTitle?: string
-
-    /**
      * The nav items.
      */
     nav?: NavItem[]
@@ -61,15 +82,6 @@ export namespace DefaultTheme {
      * be disabled.
      */
     editLink?: EditLink
-
-    /**
-     * @deprecated Use `lastUpdated.text` instead.
-     *
-     * Set custom last updated text.
-     *
-     * @default 'Last updated'
-     */
-    lastUpdatedText?: string
 
     lastUpdated?: LastUpdatedOptions
 
@@ -122,6 +134,29 @@ export namespace DefaultTheme {
     langMenuLabel?: string
 
     /**
+     * Accessible label of the main navigation landmarks (navbar menu and
+     * the mobile menu).
+     *
+     * @default 'Main Navigation'
+     */
+    navMenuLabel?: string
+
+    /**
+     * Set custom `aria-label` for the mobile menu (hamburger) button.
+     *
+     * @default 'Menu'
+     */
+    mobileMenuLabel?: string
+
+    /**
+     * Set custom `aria-label` for the `⋯` overflow menu button in the
+     * navbar, which collects nav items and controls that don't fit.
+     *
+     * @default 'More options'
+     */
+    extraMenuLabel?: string
+
+    /**
      * @default 'Skip to content'
      */
     skipToContentLabel?: string
@@ -136,11 +171,13 @@ export namespace DefaultTheme {
     carbonAds?: CarbonAdsOptions
 
     /**
-     * Changing locale when current url is `/foo` will redirect to `/locale/foo`.
+     * Changing locale when current url is `/foo` redirects to `/locale/foo`.
+     * Set to `false` to disable this behavior, or provide a function to
+     * customize the target locale link.
      *
      * @default true
      */
-    i18nRouting?: boolean
+    i18nRouting?: boolean | I18nRouting
 
     /**
      * Show external link icon in Markdown links.
@@ -150,10 +187,26 @@ export namespace DefaultTheme {
     externalLinkIcon?: boolean
 
     /**
+     * Color custom containers, GitHub-flavored alerts, and badges on a
+     * graded severity scale (danger red > warning orange > caution yellow)
+     * instead of matching GitHub's alert colors, where caution is red and
+     * warning is yellow.
+     *
+     * @default false
+     */
+    gradedContainers?: boolean
+
+    /**
      * Customize text of 404 page.
      */
     notFound?: NotFoundOptions
   }
+
+  export type I18nRouting = (
+    data: VitePressData<Config>,
+    route: Route,
+    targetLocale: string
+  ) => string
 
   // nav -----------------------------------------------------------------------
 
@@ -310,6 +363,7 @@ export namespace DefaultTheme {
     icon: SocialLinkIcon
     link: string
     ariaLabel?: string
+    target?: string
   }
 
   export type SocialLinkIcon = string | { svg: string }
@@ -350,12 +404,6 @@ export namespace DefaultTheme {
   // local search --------------------------------------------------------------
 
   export interface LocalSearchOptions {
-    /**
-     * @default false
-     * @deprecated Use `detailedView: false` instead.
-     */
-    disableDetailedView?: boolean
-
     /**
      * If `true`, the detailed view will be enabled by default.
      * If `false`, the detailed view will be disabled.

@@ -15,6 +15,7 @@ import {
   template,
   watch
 } from 'vue'
+
 import { contentUpdatedCallbacks } from '../utils'
 
 const runCbs = () => contentUpdatedCallbacks.forEach((fn) => fn())
@@ -27,8 +28,8 @@ export const Content = inVaporMode
         as: { type: [Object, String], default: 'div' }
       },
       setup(props) {
-        const route = useRoute()
         const { frontmatter, site } = useData()
+        const route = useRoute()
         watch(frontmatter, runCbs, { deep: true, flush: 'post' })
         const tag = props.as || 'div'
         const container = template(`<${tag}></${tag}>`)() as any
@@ -63,8 +64,8 @@ export const Content = inVaporMode
         as: { type: [Object, String], default: 'div' }
       },
       setup(props) {
-        const route = useRoute()
         const { frontmatter, site } = useData()
+        const route = useRoute()
         watch(frontmatter, runCbs, { deep: true, flush: 'post' })
         return () =>
           h(

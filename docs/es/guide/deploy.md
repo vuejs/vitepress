@@ -76,7 +76,7 @@ Cache-Control: max-age=31536000,immutable
 
 Nota: el archivo `_headers` debe ser colocado en [diretório public](./asset-handling#the-public-directory) - en nuestro caso, `docs/public/_headers` - para que el sea copiado exactamente para la directorio de salida.
 
-[Documentación de headers personalizados de Netlify](https://docs.netlify.com/routing/headers/)
+[Documentación de headers personalizados de Netlify](https://docs.netlify.com/manage/routing/headers/)
 
 :::
 
@@ -100,7 +100,7 @@ Nota: el archivo `_headers` debe ser colocado en [diretório public](./asset-han
 
 Nota: el archivo `vercel.json` debe ser colocado en la raiz de su **repositório**.
 
-[Documentación Vercel sobre configuración de headers ](https://vercel.com/docs/concepts/projects/project-configuration#headers)
+[Documentación Vercel sobre configuración de headers ](https://vercel.com/docs/project-configuration#headers)
 
 :::
 
@@ -224,7 +224,7 @@ No active opciones como _Auto Minify_ para código HTML. Eso removera comentario
 
 ### Azure
 
-1. Siga la [documentación oficial](https://docs.microsoft.com/en-us/azure/static-web-apps/build-configuration).
+1. Siga la [documentación oficial](https://learn.microsoft.com/azure/static-web-apps/build-configuration).
 
 2. Configure esos valores en su archivo de configuración (y remueva aquellos que no necesita, como `api_location`):
 
@@ -289,7 +289,7 @@ Puede implantar su sitio VitePress em [Kinsta](https://kinsta.com/static-site-ho
 
 ### Stormkit
 
-Puedes desplegar tu proyecto VitePress en [Stormkit](https://www.stormkit.io) siguiendo estas [instrucciones](https://stormkit.io/blog/how-to-deploy-vitepress).
+Puedes desplegar tu proyecto VitePress en [Stormkit](https://www.stormkit.io) siguiendo estas [instrucciones](https://www.stormkit.io/blog/how-to-deploy-vitepress).
 
 ### Surge
 

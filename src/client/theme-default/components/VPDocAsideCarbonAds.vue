@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { defineAsyncComponent, defineVaporAsyncComponent } from 'vue'
 import type { DefaultTheme } from 'vitepress/theme'
+import { defineAsyncComponent, defineVaporAsyncComponent } from 'vue'
 
 defineProps<{
   carbonAds: DefaultTheme.CarbonAdsOptions

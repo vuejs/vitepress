@@ -8,12 +8,12 @@ import {
   defineComponent,
   defineVaporComponent,
   h,
-  onMounted,
   vaporInteropPlugin,
   watchEffect,
   type App,
   type VaporComponent
 } from 'vue'
+
 import { ClientOnly } from './components/ClientOnly'
 import { Content } from './components/Content'
 import { useCodeGroups } from './composables/codeGroups'
@@ -31,8 +31,12 @@ function resolveThemeExtends(theme: typeof RawTheme): typeof RawTheme {
       ...base,
       ...theme,
       async enhanceApp(ctx) {
-        if (base.enhanceApp) await base.enhanceApp(ctx)
-        if (theme.enhanceApp) await theme.enhanceApp(ctx)
+        await base.enhanceApp?.(ctx)
+        await theme.enhanceApp?.(ctx)
+      },
+      setup() {
+        base.setup?.()
+        theme.setup?.()
       }
     }
   }
@@ -42,58 +46,43 @@ function resolveThemeExtends(theme: typeof RawTheme): typeof RawTheme {
 const Theme = resolveThemeExtends(RawTheme)
 const inVaporMode = !import.meta.env.SSR && __VAPOR__
 
+function setupApp() {
+  const { site, lang, dir } = useData()
+
+  // keep the html element's lang and dir in sync with the page, before
+  // the theme mounts so anything it measures already has the right direction
+  if (inBrowser) {
+    watchEffect(() => {
+      document.documentElement.lang = lang.value
+      document.documentElement.dir = dir.value
+    })
+  }
+
+  if (import.meta.env.PROD && site.value.router.prefetchLinks) {
+    // in prod mode, enable intersectionObserver based pre-fetch
+    usePrefetch()
+  }
+
+  // setup global copy code handler
+  useCopyCode()
+  // setup global code groups handler
+  useCodeGroups()
+
+  if (Theme.setup) Theme.setup()
+}
+
 const VitePressApp = inVaporMode
   ? defineVaporComponent({
       name: 'VitePressApp',
       setup() {
-        const { site, lang, dir } = useData()
-
-        // change the language on the HTML element based on the current lang
-        onMounted(() => {
-          watchEffect(() => {
-            document.documentElement.lang = lang.value
-            document.documentElement.dir = dir.value
-          })
-        })
-
-        if (import.meta.env.PROD && site.value.router.prefetchLinks) {
-          // in prod mode, enable intersectionObserver based pre-fetch
-          usePrefetch()
-        }
-
-        // setup global copy code handler
-        useCopyCode()
-        // setup global code groups handler
-        useCodeGroups()
-
-        if (Theme.setup) Theme.setup()
+        setupApp()
         return createComponent(Theme.Layout! as VaporComponent)
       }
     })
   : defineComponent({
       name: 'VitePressApp',
       setup() {
-        const { site, lang, dir } = useData()
-
-        // change the language on the HTML element based on the current lang
-        onMounted(() => {
-          watchEffect(() => {
-            document.documentElement.lang = lang.value
-            document.documentElement.dir = dir.value
-          })
-        })
-
-        if (import.meta.env.PROD && site.value.router.prefetchLinks) {
-          // in prod mode, enable intersectionObserver based pre-fetch
-          usePrefetch()
-        }
-
-        // setup global copy code handler
-        useCopyCode()
-        // setup global code groups handler
-        useCodeGroups()
-
-        if (Theme.setup) Theme.setup()
+        setupApp()
         return () => h(Theme.Layout!)
       }
     })
@@ -127,6 +116,12 @@ export async function createApp() {
       }
     }
   })
+
+  // set before enhanceApp so users can still disable it or take over with their own errorHandler;
+  // unhandled errors then fail the build instead of silently shipping broken pages
+  if (import.meta.env.SSR) {
+    app.config.throwUnhandledErrorInProduction = true
+  }
 
   if (Theme.enhanceApp) {
     await Theme.enhanceApp({

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { useTemplateRef } from 'vue'
+
 import { useData } from '../composables/data'
+import { useLayout } from '../composables/layout'
 import { resolveTitle, useActiveAnchor } from '../composables/outline'
 import VPDocOutlineItem from './VPDocOutlineItem.vue'
-import { useLayout } from '../composables/layout'
 
 const { theme } = useData()
 
-const container = ref()
-const marker = ref()
+const container = useTemplateRef('container')
+const marker = useTemplateRef('marker')
 
 const { headers, hasLocalNav } = useLayout()
 
@@ -50,31 +51,28 @@ useActiveAnchor(container, marker)
 
 .content {
   position: relative;
-  border-left: 1px solid var(--vp-c-divider);
-  padding-left: 16px;
-  font-size: 13px;
+  border-inline-start: 1px solid var(--vp-c-divider);
+  padding-inline-start: 1rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .outline-marker {
   position: absolute;
-  top: 32px;
-  left: -1px;
+  top: 2rem;
+  inset-inline-start: -1px;
   z-index: 0;
   opacity: 0;
   width: 2px;
   border-radius: 2px;
-  height: 18px;
+  height: 1.125rem;
   background-color: var(--vp-c-brand-1);
-  transition:
-    top 0.25s cubic-bezier(0, 1, 0.5, 1),
-    background-color 0.5s,
-    opacity 0.25s;
+  transition: top 0.25s cubic-bezier(0, 1, 0.5, 1), background-color 0.5s, opacity 0.25s;
 }
 
 .outline-title {
-  line-height: 32px;
-  font-size: 14px;
+  line-height: 2.2857143;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 </style>

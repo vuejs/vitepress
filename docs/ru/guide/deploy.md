@@ -54,6 +54,30 @@ outline: deep
 
 **Пример:** Если вы используете Github (или GitLab) Pages и развёртываете на `user.github.io/repo/`, то установите `base` на `/repo/`.
 
+## Переносимые сборки (относительный base) {#relocatable-builds-relative-base}
+
+Когда конечный URL сайта неизвестен на момент сборки — шлюз IPFS (`https://gateway/ipfs/<cid>/…`), Wayback Machine, общая папка, документация, встроенная в приложение — установите `base` равным `'./'`:
+
+```ts
+export default {
+  base: './'
+}
+```
+
+Каждая страница затем ссылается на ресурсы и другие страницы относительно своего собственного расположения, а клиентский рантайм восстанавливает реальную точку монтирования при загрузке страницы. Одна и та же сборка работает из **любого** подпути без пересборки — в том числе из нескольких одновременно — с полностью работающими маршрутизацией, поиском и предзагрузкой.
+
+Открытие сгенерированных HTML-файлов напрямую из файловой системы (`file://`) также работает как стилизованный, полностью навигируемый статический сайт. Браузеры блокируют JavaScript-модули при использовании `file://`, поэтому гидратации там нет — интерактивные функции вроде поиска остаются неактивными, при этом весь предварительно отрендеренный контент и ссылки продолжают работать.
+
+Несколько важных моментов:
+
+- Держите [`cleanUrls`](../reference/site-config#cleanurls) выключенным (значение по умолчанию): переносимому выводу нужны ссылки, оканчивающиеся на `.html`, поскольку нет сервера для переписывания «красивых» URL.
+- `404.html` генерируется для корневой глубины. Хосты, отдающие его как fallback для URL произвольной глубины, отрендерят его без стилей (для неизвестной глубины нет корректного относительного префикса).
+- Записи [`head`](../reference/site-config#head) выводятся как есть, как и всегда — избегайте в них корне-абсолютных путей вроде `/favicon.ico` и предпочитайте абсолютные URL или `transformHead`.
+- Сырые HTML-теги `<a>` в Markdown сохраняют `href` в том виде, как написаны — используйте синтаксис Markdown-ссылок для сайт-абсолютных ссылок (встроенные источники `<img>` проходят через пайплайн ресурсов и обрабатываются корректно).
+- Ссылки, созданные [`createContentLoader`](./data-loading#createcontentloader), остаются сайт-абсолютными (их HTML встраивается в другие страницы, поэтому единого корректного относительного префикса не существует) — они разрешаются только для корневого монтирования.
+- Отдавайте страницы по их каноническим URL: корень как `/dir/` (не `/dir`), и без добавленных завершающих слэшей у URL страниц. Относительный префикс разрешается относительно URL, который браузер реально показывает, а практически все статические хостинги уже канонизируют именно так.
+- Dev-сервер всегда отдаёт по `/`; относительное поведение применяется к продакшен-сборке.
+
 ## Заголовки кэша HTTP {#http-cache-headers}
 
 Если вы контролируете HTTP-заголовки на своем рабочем сервере, можно настроить заголовки `cache-control` для достижения лучшей производительности при повторных посещениях.
@@ -76,7 +100,7 @@ Cache-Control: max-age=31536000,immutable
 
 Примечание: файл `_headers` должен быть помещён в [директорию `public`](./asset-handling#the-public-directory) — в нашем случае `docs/public/_headers` — так, чтобы он был скопирован в выходной каталог.
 
-[Netlify custom headers documentation](https://docs.netlify.com/routing/headers/)
+[Netlify custom headers documentation](https://docs.netlify.com/manage/routing/headers/)
 
 :::
 
@@ -100,7 +124,7 @@ Cache-Control: max-age=31536000,immutable
 
 Примечание: Файл `vercel.json` должен быть помещен в корень вашего **репозитория**.
 
-[Документация Vercel по конфигурации заголовков](https://vercel.com/docs/concepts/projects/project-configuration#headers)
+[Документация Vercel по конфигурации заголовков](https://vercel.com/docs/project-configuration#headers)
 
 :::
 
@@ -166,6 +190,13 @@ Cache-Control: max-age=31536000,immutable
            with:
              node-version: 24
              cache: npm # или pnpm / yarn
+         - name: Cache VitePress
+           uses: actions/cache@v4
+           with:
+             path: docs/.vitepress/cache
+             key: ${{ runner.os }}-vitepress-${{ hashFiles('docs/**', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb') }}
+             restore-keys: |
+               ${{ runner.os }}-vitepress-
          - name: Setup Pages
            uses: actions/configure-pages@v4
          - name: Install dependencies
@@ -222,9 +253,11 @@ Cache-Control: max-age=31536000,immutable
        - main
    ```
 
+<!-- keep headings sorted alphabetically, leave nginx at the end -->
+
 ### Azure
 
-1. Следуйте [официальной документации](https://docs.microsoft.com/ru-ru/azure/static-web-apps/build-configuration).
+1. Следуйте [официальной документации](https://learn.microsoft.com/azure/static-web-apps/build-configuration).
 
 2. Установите эти значения в вашем конфигурационном файле (и удалите те, которые вам не нужны, например, `api_location`):
 
@@ -283,62 +316,114 @@ Cache-Control: max-age=31536000,immutable
 
 Вы можете развернуть свой проект VitePress на [Hostinger](https://www.hostinger.com/web-apps-hosting), следуя этим [инструкциям](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/). При настройке параметров сборки выберите VitePress в качестве фреймворка и укажите корневой каталог `./docs`.
 
-### Kinsta
+### Lizard
 
-Вы можете развернуть свой сайт VitePress на [Kinsta](https://kinsta.com/static-site-hosting/), следуя этим [инструкциям](https://kinsta.com/docs/vitepress-static-site-example/).
+[Lizard (lizard.build)](https://lizard.build) собирает сайты VitePress из исходного кода и раздаёт сгенерированный HTML. Для структуры проекта, описанной в этом руководстве, он определяет `docs:build` и раздаёт `docs/.vitepress/dist` на порту `80`.
+
+Установите [Lizard CLI](https://lizard.build/docs/cli/) и войдите в аккаунт командой `lizard login`. Чтобы развернуть локальный каталог с исходниками, выполните эти команды из корня проекта, где находится `package.json`:
+
+```sh
+lizard init --name vitepress-docs
+lizard add --service web
+lizard up --service web --port 80
+```
+
+Оставьте команды сборки и запуска не переопределёнными, чтобы использовать автоматическое определение. Для развёртываний из GitHub или других структур проекта см. [руководство Lizard по VitePress](https://lizard.build/docs/framework-guides/vitepress/).
+
+### Pethost
+
+[Pethost](https://pethost.dev) собирает сайты VitePress из исходного кода и раздаёт их по HTTPS.
+
+Установите [Pethost CLI](https://pethost.dev/docs/cli/) и выполните эту команду из корня проекта, где находится `package.json`:
+
+```sh
+pethost deploy
+```
+
+Он находит скрипт, запускающий `vitepress build`, создаёт `Dockerfile`, который выполняет его и раздаёт `docs/.vitepress/dist`, а затем выводит адрес сайта. Для развёртываний из GitHub и собственного домена см. [руководство Pethost по VitePress](https://pethost.dev/blog/deploy-vitepress-site/).
 
 ### Stormkit
 
-Вы можете развернуть свой проект VitePress на [Stormkit](https://www.stormkit.io), следуя следующим [инструкциям](https://stormkit.io/blog/how-to-deploy-vitepress).
+Вы можете развернуть свой проект VitePress на [Stormkit](https://www.stormkit.io), следуя следующим [инструкциям](https://www.stormkit.io/blog/how-to-deploy-vitepress).
 
 ### Surge
 
-1. После запуска `npm run docs:build` выполните эту команду для развёртывания:
+После запуска `npm run docs:build` выполните эту команду для развёртывания на [Surge](https://surge.sh):
 
-   ```sh
-   npx surge docs/.vitepress/dist
-   ```
+```sh
+npx surge docs/.vitepress/dist
+```
+
+### deed.page
+
+После запуска `npm run docs:build` упакуйте папку с результатами сборки и загрузите её на [deed.page](https://deed.page) одним HTTP-запросом `PUT`. Аккаунт не требуется:
+
+```sh
+tar -C docs/.vitepress/dist -czf site.tar.gz .
+curl -T site.tar.gz "https://deed.page/v1/sites?slug=my-docs"
+```
+
+Ответ содержит действующий адрес `https://my-docs.deed.page/` и токен. Отправляйте токен в заголовке `Authorization: Bearer <token>`, чтобы публиковать обновления для того же slug. Размер одной загрузки ограничен 4 МБ, поэтому для более крупных сборок используйте загрузку манифеста, описанную в [документации deed.page](https://deed.page/docs).
+
+### harvis
+
+После выполнения `npm run docs:build` выполните эту команду для развёртывания на [harvis](https://harvis.dev):
+
+```sh
+npx harvis docs/.vitepress/dist
+```
 
 ### Nginx
 
 Вот пример конфигурации блока сервера Nginx. Эта настройка включает сжатие gzip для общих текстовых ресурсов, правила обслуживания статических файлов вашего сайта VitePress с правильными заголовками кэширования и обработку параметра `cleanUrls: true`.
 
 ```nginx
-server {
-    gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
+map $uri $cache_control {
+    ~^/assets/  "public, max-age=31536000, immutable";
+    default     "no-cache";
+}
 
-    listen 80;
+server {
+    listen 8080;
+    listen [::]:8080;
     server_name _;
+
+    root /usr/share/nginx/html;
     index index.html;
+    charset utf-8;
+    server_tokens off;
+
+    absolute_redirect off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types
+        application/javascript
+        application/json
+        application/manifest+json
+        image/svg+xml
+        text/css
+        text/javascript
+        text/plain;
+
+    add_header Cache-Control $cache_control always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
     location / {
-        # расположение контента
-        root /app;
-
-        # точные совпадения -> обратные чистые URL-адреса -> папки -> не найдены
-        try_files $uri $uri.html $uri/ =404;
-
-        # несуществующие страницы
-        error_page 404 /404.html;
-
-        # папка без index.html вызывает ошибку 403 в этой настройке
-        error_page 403 /404.html;
-
-        # настройка заголовков кэширования
-        # файлы в папке с ресурсами имеют хэши имён файлов
-        location ~* ^/assets/ {
-            expires 1y;
-            add_header Cache-Control "public, immutable";
-        }
+        try_files $uri $uri.html $uri/index.html =404;
     }
+
+    location ~ ^(?<page>.+)/$ {
+        if (-f $document_root$page.html) {
+            return 301 $page$is_args$args;
+        }
+        try_files $page/index.html =404;
+    }
+
+    error_page 404 /404.html;
 }
 ```
-
-Эта конфигурация предполагает, что ваш собранный сайт VitePress находится в директории `/app`. При необходимости измените директиву `root`, если файлы вашего сайта расположены в другом месте.
-
-::: warning Не используйте index.html по умолчанию
-Разрешение try_files не должно использовать index.html, как это делается в других приложениях Vue. Это может привести к недопустимому состоянию страницы.
-:::
-
-Дополнительную информацию можно найти в официальной документации [Nginx](https://nginx.org/ru/docs/), а также в следующих обсуждениях: [#2837](https://github.com/vuejs/vitepress/discussions/2837), [#3235](https://github.com/vuejs/vitepress/issues/3235), а также в [блоге Mehdi Merah](https://blog.mehdi.cc/articles/vitepress-cleanurls-on-nginx-environment#readings).

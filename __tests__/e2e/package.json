@@ -10,6 +10,7 @@
     "site:preview": "vitepress preview"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.164",
     "vitepress": "workspace:*"
   }
 }
