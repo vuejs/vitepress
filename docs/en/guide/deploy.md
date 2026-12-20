@@ -370,6 +370,7 @@ The response includes the live `https://my-docs.deed.page/` URL and a token. Sen
 [BrewPage](https://brewpage.app) hosts temporary copies of a site, which suits previews and review links. No account is needed. After running `npm run docs:build`, zip the output folder and upload it:
 
 ```sh
+rm -f docs/.vitepress/site.zip
 (cd docs/.vitepress/dist && zip -qr ../site.zip .)
 curl -F "archive=@docs/.vitepress/site.zip" "https://brewpage.app/api/sites?ttl=7"
 ```
