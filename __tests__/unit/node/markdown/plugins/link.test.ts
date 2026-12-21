@@ -107,7 +107,8 @@ describe('node/markdown/plugins/link', () => {
           './guide.Md#Hello%20World',
           `${cleanUrls ? './guide' : './guide.html'}#hello-world`
         ],
-        ['./guide.HTML', './guide.HTML']
+        ['./guide.HTML', './guide.html'],
+        ['./guide.HtMl?x=1#part', './guide.html?x=1#part']
       ]) {
         expect(
           await md.renderAsync(`[link](${source})`, { cleanUrls })

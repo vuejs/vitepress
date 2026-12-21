@@ -121,6 +121,7 @@ export const linkPlugin = (
       if (/\.md$/i.test(cleanUrl)) {
         cleanUrl = cleanUrl.replace(/\.md$/i, env.cleanUrls ? '' : '.html')
       }
+      cleanUrl = cleanUrl.replace(/\.html$/i, '.html')
       // transform ./foo -> ./foo[.html]
       if (
         !env.cleanUrls &&
