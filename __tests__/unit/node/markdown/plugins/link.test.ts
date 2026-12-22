@@ -63,6 +63,21 @@ describe('node/markdown/plugins/link', () => {
   })
 
   test.each([false, true])(
+    'keeps query-only links on the current page (cleanUrls: %s)',
+    async (cleanUrls) => {
+      const env = { cleanUrls, links: [] }
+      const html = await md.renderAsync(
+        '[Grid](?view=grid) [List](?view=list&sort=name#Display%20Options)',
+        env
+      )
+
+      expect(html).toContain('href="?view=grid"')
+      expect(html).toContain('href="?view=list&amp;sort=name#display-options"')
+      expect(env.links).toEqual([])
+    }
+  )
+
+  test.each([false, true])(
     'preserves index page queries (cleanUrls: %s)',
     async (cleanUrls) => {
       for (const [source, expected] of [
