@@ -109,6 +109,14 @@ export const linkPlugin = (
   ) {
     let url = hrefAttr[1]
 
+    // Query-only links reference the current page, so there is no path to check.
+    if (url.startsWith('?')) {
+      hrefAttr[1] = url.replace(/#.*$/, (hash) =>
+        decodeURI(normalizeHash(hash))
+      )
+      return
+    }
+
     // directory urls need a server to resolve them, and file:// has none
     const explicitIndex = isRelativeBase(base) && !env.cleanUrls
 
