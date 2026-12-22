@@ -11,6 +11,11 @@ import { slash } from '../shared'
 const debug = createDebug('vitepress:git')
 const cache = new Map<string, number>()
 
+// set by cacheAllGitTimestamps, used to list the pages without history
+let untrackedScan: { root: string; pathspec: string[] } | undefined
+let untrackedPromise: Promise<void> | undefined
+let scanId = 0
+
 const RS = 0x1e
 const NUL = 0x00
 const LF = 0x0a
@@ -124,6 +129,9 @@ export async function cacheAllGitTimestamps(
   ]
 
   cache.clear()
+  untrackedScan = { root, pathspec }
+  untrackedPromise = undefined
+  scanId++
   const child = spawn('git', args, { cwd: root })
   const records = child.stdout.pipe(new GitLogParser())
   child.on('error', (err) => records.destroy(err))
@@ -137,10 +145,17 @@ export async function cacheAllGitTimestamps(
 }
 
 export async function getGitTimestamp(file: string): Promise<number> {
-  const cached = cache.get(file)
-  if (cached) return cached
+  if (cache.has(file)) return cache.get(file)!
 
-  // most likely will never happen except for recently added files in dev
+  // pages without history (untracked or gitignored, e.g. generated ones) are
+  // not in the cache: list them all with one git call instead of one per page
+  if (untrackedScan) {
+    await (untrackedPromise ??= cacheUntrackedFiles(untrackedScan))
+    if (cache.has(file)) return cache.get(file)!
+  }
+
+  // files created after startup in dev, or files git reports under another
+  // path (nested repositories, symlinks, different casing)
   debug(`[cache miss] ${file}`)
 
   if (!fs.existsSync(file)) return 0
@@ -156,8 +171,46 @@ export async function getGitTimestamp(file: string): Promise<number> {
   await once(child, 'close')
 
   const ts = Number.parseInt(output.trim(), 10) * 1000
-  if (!(ts > 0)) return 0
+  cache.set(file, ts > 0 ? ts : 0)
+  return cache.get(file)!
+}
 
-  cache.set(file, ts)
-  return ts
+async function cacheUntrackedFiles({
+  root,
+  pathspec
+}: {
+  root: string
+  pathspec: string[]
+}): Promise<void> {
+  const id = scanId
+  // without --exclude-standard, gitignored files are listed too
+  const args = [
+    'ls-files',
+    '--others',
+    '-z',
+    '--',
+    ...pathspec,
+    ':(exclude,glob)**/node_modules/**'
+  ]
+  const child = spawn('git', args, { cwd: root })
+
+  let output = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (d: string) => (output += d))
+  try {
+    const [code] = await once(child, 'close')
+    if (code !== 0) return
+  } catch (err) {
+    // fall back to one git call per page
+    debug(`[ls-files failed] ${(err as Error).message}`)
+    return
+  }
+  // cacheAllGitTimestamps ran again meanwhile
+  if (id !== scanId) return
+
+  for (const file of output.split('\0')) {
+    if (!file) continue
+    const slashed = slash(path.resolve(root, file))
+    if (!cache.has(slashed)) cache.set(slashed, 0)
+  }
 }
