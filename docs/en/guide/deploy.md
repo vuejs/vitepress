@@ -130,7 +130,7 @@ Note: the `vercel.json` file should be placed at the root of your **repository**
 
 ## Platform Guides
 
-### Netlify / Vercel / Cloudflare Pages / AWS Amplify / Render {#generic}
+### Netlify / Vercel / AWS Amplify / Render {#generic}
 
 Set up a new project and change these settings using your dashboard:
 
@@ -264,6 +264,57 @@ Don't enable options like _Auto Minify_ for HTML code. It will remove comments f
    - **`app_location`**: `/`
    - **`output_location`**: `docs/.vitepress/dist`
    - **`app_build_command`**: `npm run docs:build`
+
+### Cloudflare Workers
+
+You can deploy a VitePress site as static assets on [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/) using the [`cf` CLI](https://developers.cloudflare.com/cf/) or Git-connected [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
+
+1. Install `cf` globally with a current Node.js LTS release (or invoke it with `npx cf@latest`) and sign in:
+
+   ```sh
+   npm install --global cf@latest
+   cf auth login
+   ```
+
+2. Build your site, then deploy the output directory directly:
+
+   ```sh
+   npm run docs:build
+   cf deploy docs/.vitepress/dist
+   ```
+
+   ::: tip
+   Run `npm run docs:build` before each deployment. You can preview the build locally with `npm run docs:preview`.
+   :::
+
+3. To deploy automatically on every Git push with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), connect your repository in the Cloudflare dashboard with:
+
+   - **Build command:** `npm run docs:build`
+   - **Deploy command:** `npx --yes cf@latest deploy docs/.vitepress/dist` (or `npx cf deploy docs/.vitepress/dist` with `cf` installed as a dev dependency)
+
+4. **(Optional) Custom 404 page:** VitePress generates a `404.html` file in `docs/.vitepress/dist`. To serve it for missing routes, install `cf` locally (`npm install --save-dev cf@latest`) and create [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) at the project root with your Worker name. Set `"type": "module"` in `package.json` to avoid module warnings:
+
+   ```ts [cloudflare.config.ts]
+   import { defineConfig } from 'cf/config'
+
+   export default defineConfig({
+     worker: {
+       name: 'my-vitepress-docs',
+       compatibilityDate: '2026-12-08',
+       assets: {
+         notFoundHandling: '404-page'
+       }
+     }
+   })
+   ```
+
+### Cloudflare Pages
+
+Set up a new project in the Cloudflare dashboard with these settings:
+
+- **Build Command:** `npm run docs:build`
+- **Output Directory:** `docs/.vitepress/dist`
+- **Node Version:** `20` (or above)
 
 ### CloudRay
 
