@@ -48,5 +48,10 @@ describe('client/theme-default/utils', () => {
         '../../../foo/bar.html?a=1#baz'
       )
     })
+
+    test('it does not duplicate a directory named with dots', () => {
+      expect(normalizeLink('../.../guide.md')).toBe('../.../guide.html')
+      expect(normalizeLink('./.../a.md?q=1#b')).toBe('./.../a.html?q=1#b')
+    })
   })
 })
