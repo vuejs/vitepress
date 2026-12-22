@@ -365,6 +365,18 @@ curl -T site.tar.gz "https://deed.page/v1/sites?slug=my-docs"
 
 The response includes the live `https://my-docs.deed.page/` URL and a token. Send the token as `Authorization: Bearer <token>` to publish updates to the same slug. A single upload is capped at 4 MB, so larger builds use the manifest upload described in the [deed.page docs](https://deed.page/docs).
 
+### BrewPage
+
+[BrewPage](https://brewpage.app) hosts temporary copies of a site, which suits previews and review links. No account is needed. After running `npm run docs:build`, zip the output folder and upload it:
+
+```sh
+rm -f docs/.vitepress/site.zip
+(cd docs/.vitepress/dist && zip -qr ../site.zip .)
+curl -F "archive=@docs/.vitepress/site.zip" "https://brewpage.app/api/sites?ttl=7"
+```
+
+`ttl` is the number of days the site stays up. The response includes the live `link` and an `ownerToken`, which you need to update or delete the site. One site can hold up to 200 files and 20 MB; see the [BrewPage API docs](https://brewpage.app/api) for the details.
+
 ### harvis
 
 After running `npm run docs:build`, run this command to deploy to [harvis](https://harvis.dev):
