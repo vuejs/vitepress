@@ -34,7 +34,6 @@ type FenceRenderer = NonNullable<MarkdownItAsync['renderer']['rules']['fence']>
 
 const snippetMarker = '<<<'
 
-const titleRE = /\s*\[(.+)\]$/
 const regionRE = /#([\w.-]+)$/
 const separatorRE = /[\\/]/
 const extensionRE = /\.([a-zA-Z0-9]+)$/
@@ -108,10 +107,10 @@ export function parseSnippetPath(rawPath: string) {
   let rest = rawPath.trim()
 
   let title = ''
-  const titleMatch = titleRE.exec(rest)
-  if (titleMatch) {
-    title = titleMatch[1]
-    rest = rest.slice(0, titleMatch.index).trimEnd()
+  const titleStart = findTitleStart(rest)
+  if (titleStart !== -1) {
+    title = rest.slice(titleStart + 1, -1)
+    rest = rest.slice(0, titleStart).trimEnd()
   }
 
   let lines = ''
@@ -148,6 +147,20 @@ export function parseSnippetPath(rawPath: string) {
     attrs,
     title: title || filename
   }
+}
+
+function findTitleStart(path: string): number {
+  if (!path.endsWith(']')) return -1
+
+  // Match the trailing title without consuming route segments like [id].
+  let depth = 1
+  for (let i = path.length - 2; i >= 0; i--) {
+    if (path[i] === ']') depth++
+    if (path[i] === '[' && --depth === 0) {
+      return i === path.length - 2 ? -1 : i
+    }
+  }
+  return -1
 }
 
 function parseSnippetMeta(meta: string) {

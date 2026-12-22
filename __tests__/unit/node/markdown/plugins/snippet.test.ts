@@ -78,6 +78,7 @@ const parseSnippetPathMap: [string, Partial<{ filepath: string, extension: strin
   ['/path to/file {1,2,4-6 c#} [title]', { filepath: '/path to/file', title: 'title', lines: '1,2,4-6', lang: 'c#' }],
   ['./path to/file#region {1,2,4-6 c#} [title]', { filepath: './path to/file', title: 'title', region: 'region', lines: '1,2,4-6', lang: 'c#' }],
   ['./file.ts#region{1,2 ts twoslash} [my title]', { filepath: './file.ts', extension: 'ts', title: 'my title', region: 'region', lines: '1,2', lang: 'ts', attrs: 'twoslash' }],
+  ['./[slug]/page.ts#region{1,3}[Route [GET]]', { filepath: './[slug]/page.ts', extension: 'ts', title: 'Route [GET]', region: 'region', lines: '1,3' }],
   ['./snippet.js [title [with brackets]]', { filepath: './snippet.js', extension: 'js', title: 'title [with brackets]' }],
   // the space before the title is optional
   ['./foo.js[custom]', { filepath: './foo.js', extension: 'js', title: 'custom' }],
@@ -152,6 +153,14 @@ describe('node/markdown/plugins/snippet', () => {
       expect(html).toContain('const a = 1')
       expect(html).toContain('const b = 2')
       expect(env.includes).toEqual([path.join(root, 'snip.ts')])
+    })
+
+    test('keeps brackets in the path when a title is given', async () => {
+      await write('pages/[id].ts', 'export const id = 1\n')
+
+      const { html, env } = await render('<<< ./pages/[id].ts [Route]')
+      expect(html).toContain('export const id = 1')
+      expect(env.includes).toEqual([path.join(root, 'pages/[id].ts')])
     })
 
     test('resolves @ against srcDir', async () => {
