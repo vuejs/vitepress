@@ -2,12 +2,14 @@
   color: var(--shiki-dark, inherit);
   text-decoration: var(--shiki-dark-text-decoration, inherit);
   font-weight: var(--shiki-dark-font-weight, inherit);
+  font-style: var(--shiki-dark-font-style, inherit);
 }
 
 html:not(.dark) .shiki span {
   color: var(--shiki-light, inherit);
   text-decoration: var(--shiki-light-text-decoration, inherit);
   font-weight: var(--shiki-light-font-weight, inherit);
+  font-style: var(--shiki-light-font-style, inherit);
 }
 
 .shiki span {
