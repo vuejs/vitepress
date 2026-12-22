@@ -97,6 +97,25 @@ describe('node/markdown/plugins/link', () => {
       }
     }
   )
+
+  test.each([false, true])(
+    'normalizes uppercase .MD and .HTML extensions (cleanUrls: %s)',
+    async (cleanUrls) => {
+      for (const [source, expected] of [
+        ['./guide.MD', cleanUrls ? './guide' : './guide.html'],
+        [
+          './guide.Md#Hello%20World',
+          `${cleanUrls ? './guide' : './guide.html'}#hello-world`
+        ],
+        ['./guide.HTML', './guide.html'],
+        ['./guide.HtMl?x=1#part', './guide.html?x=1#part']
+      ]) {
+        expect(
+          await md.renderAsync(`[link](${source})`, { cleanUrls })
+        ).toContain(`href="${expected}"`)
+      }
+    }
+  )
 })
 
 describe('node/markdown/plugins/link with a relative base', () => {

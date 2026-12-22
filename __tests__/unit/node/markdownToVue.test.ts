@@ -42,6 +42,34 @@ describe('node/markdownToVue', () => {
     })
   })
 
+  test.each([false, true])(
+    'does not report uppercase .HTML links as dead (cleanUrls: %s)',
+    async (cleanUrls) => {
+      root = await mkdtemp(path.join(tmpdir(), 'vitepress-dead-link-'))
+
+      const file = path.join(root, 'index.md')
+      const src = '[Guide](./guide.HTML)\n\n[Part](./guide.HtMl?x=1#part)\n'
+      await writeFile(file, src)
+      await writeFile(path.join(root, 'guide.md'), '# Guide\n')
+
+      const siteConfig = await resolveConfig(root, 'build', 'production')
+      const render = await createMarkdownToVueRenderFn(
+        siteConfig.srcDir,
+        { cache: false },
+        '/',
+        false,
+        cleanUrls,
+        siteConfig
+      )
+
+      const result = await render(src, file)
+
+      expect(result.deadLinks).toEqual([])
+      expect(result.vueSrc).toContain('href="./guide.html"')
+      expect(result.vueSrc).toContain('href="./guide.html?x=1#part"')
+    }
+  )
+
   test('records source line numbers after frontmatter', async () => {
     root = await mkdtemp(path.join(tmpdir(), 'vitepress-dead-link-'))
 
