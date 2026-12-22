@@ -205,6 +205,10 @@ export function useActiveAnchor(
 }
 
 function getAbsoluteTop(element: HTMLElement): number {
+  if (!element.getClientRects().length) {
+    // Not rendered: inside a closed <details>, display: none, etc.
+    return NaN
+  }
   let offsetTop = 0
   while (element !== document.body) {
     if (element === null) {
