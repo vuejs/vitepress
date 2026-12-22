@@ -117,6 +117,57 @@ The default export is the only contract for a custom theme, and only the `Layout
 
 Inside your layout component, it works just like a normal Vite + Vue 3 application. Do note the theme also needs to be [SSR-compatible](./ssr-compat).
 
+## Theme Config Defaults
+
+A theme can ship default `themeConfig` values in a config file colocated
+with the theme entry:
+
+```
+.
+├─ docs                      # project root
+│  ├─ .vitepress
+│  │  ├─ theme
+│  │  │  ├─ index.ts         # theme entry
+│  │  │  └─ config.ts        # theme config defaults
+│  │  └─ config.mts          # site config file
+│  └─ index.md
+└─ package.json
+```
+
+```ts [.vitepress/theme/config.ts]
+import { defineThemeConfig } from 'vitepress'
+
+export default defineThemeConfig({
+  themeConfig: {
+    outline: { level: [2, 3], label: 'On this page' },
+    docFooter: { prev: 'Previous', next: 'Next' }
+  }
+})
+```
+
+VitePress deep-merges these defaults **under** the site config at
+config-resolution time (objects merge recursively, arrays are replaced
+wholesale, the site always wins) — similar to Hexo's `theme_config`.
+This means a site consuming the theme only declares the fields it wants
+to override:
+
+```ts [.vitepress/config.mts]
+import { defineConfig } from 'vitepress'
+
+export default defineConfig({
+  themeConfig: {
+    outline: { level: [2, 4] } // everything else comes from the theme
+  }
+})
+```
+
+The file must stay Node-safe (no Vue component imports) because it is
+loaded in Node during config resolution. Changes to it (and its
+imports) restart the dev server like site config changes do. If your
+theme builds on another theme, import that theme's defaults and spread
+them before your own — there is no implicit merging of defaults across
+the theme `extends` chain.
+
 ## Building a Layout
 
 The most basic layout component needs to contain a [`<Content />`](../reference/runtime-api#content) component:
