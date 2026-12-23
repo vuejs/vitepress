@@ -354,6 +354,32 @@ After running `npm run docs:build`, run this command to deploy to [Surge](https:
 npx surge docs/.vitepress/dist
 ```
 
+### cPanel
+
+A VitePress site runs on ordinary cPanel hosting, without Node.js on the server. Upload the contents of `docs/.vitepress/dist` to `public_html`, or let GitHub Actions do it on every push with [`arabyhost/cpanel-deploy`](https://github.com/arabyhost/cpanel-deploy) and a cPanel API token:
+
+```yaml
+- run: npm run docs:build
+- uses: arabyhost/cpanel-deploy@v1
+  with:
+    host: server.example.com
+    username: demo
+    token: ${{ secrets.CPANEL_TOKEN }}
+    source: docs/.vitepress/dist
+```
+
+If you use `cleanUrls`, Apache and LiteSpeed need a rewrite rule. Put this in `docs/public/.htaccess`:
+
+```apache
+ErrorDocument 404 /404.html
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+)$ $1.html [L]
+```
+
+The [ArabyHost guide](https://arabyhost.com/en/guides/deploy-vitepress-cpanel/) adds the caching rules and a complete workflow.
+
 ### deed.page
 
 After running `npm run docs:build`, pack the output folder and upload it to [deed.page](https://deed.page) with one HTTP `PUT`. No account is needed:
