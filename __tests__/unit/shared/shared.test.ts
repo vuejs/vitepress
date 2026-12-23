@@ -1,11 +1,13 @@
 import {
   createTitle,
+  getLocaleForPath,
   isRelativeBase,
   isShell,
   joinPath,
   mergeHead,
   pageChunkPath,
   relativePathToRoot,
+  resolveSiteDataByRoute,
   tokenizeSearchText,
   type HeadConfig,
   type PageData,
@@ -240,5 +242,64 @@ describe('shared/shared url helpers', () => {
         vi.unstubAllGlobals()
       }
     })
+  })
+})
+
+describe('locale directory resolution', () => {
+  const siteWithLocales = (keys: string[]): SiteData => ({
+    base: '/',
+    title: 'Root site',
+    lang: 'en',
+    dir: 'ltr',
+    description: '',
+    appearance: false,
+    themeConfig: {},
+    router: { prefetchLinks: true },
+    head: [],
+    locales: {
+      root: { label: 'Root' },
+      ...Object.fromEntries(
+        keys.map((key) => [
+          key,
+          { label: key, title: 'Localized site', lang: 'fr' }
+        ])
+      )
+    }
+  })
+
+  test.each([
+    ['pt.br', 'pt.br/guide.md', 'pt.br'],
+    ['pt.br', 'ptXbr/guide.md', 'root'],
+    ['fr+ca', 'fr+ca/guide.md', 'fr+ca'],
+    ['fr+ca', 'frrca/guide.md', 'root'],
+    ['en(us)', 'en(us)/guide.md', 'en(us)'],
+    ['en(us)', 'enus/guide.md', 'root'],
+    ['pt-BR', 'pt-BR/guide.md', 'pt-BR'],
+    ['fr', 'fr/guide.md', 'fr'],
+    ['fr', 'guide.md', 'root'],
+    ['fr', 'france/guide.md', 'root']
+  ])('matches locale %s literally for %s', (key, path, expected) => {
+    const site = siteWithLocales([key])
+    expect(getLocaleForPath(site, path)).toBe(expected)
+  })
+
+  test('distinguishes overlapping directory prefixes', () => {
+    const site = siteWithLocales(['fr', 'fr-CA', 'fr.ca'])
+    expect(getLocaleForPath(site, 'fr/guide.md')).toBe('fr')
+    expect(getLocaleForPath(site, 'fr-CA/guide.md')).toBe('fr-CA')
+    expect(getLocaleForPath(site, 'fr.ca/guide.md')).toBe('fr.ca')
+    expect(getLocaleForPath(site, 'frXca/guide.md')).toBe('root')
+  })
+
+  test('resolves locale overrides from the dynamic route directory', () => {
+    const site = siteWithLocales(['fr+ca'])
+    const resolved = resolveSiteDataByRoute(
+      site,
+      'fr+ca/posts/hello.md',
+      'posts/[slug].md'
+    )
+    expect(resolved.localeIndex).toBe('fr+ca')
+    expect(resolved.lang).toBe('fr')
+    expect(resolved.title).toBe('Localized site')
   })
 })
