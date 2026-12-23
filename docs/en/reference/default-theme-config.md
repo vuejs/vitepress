@@ -391,7 +391,7 @@ export default {
   themeConfig: {
     carbonAds: {
       code: 'your-carbon-code',
-      placement: 'your-carbon-placement'
+      placement: 'your-carbon-placement',
       format: 'classic'
     }
   }
@@ -521,7 +521,7 @@ Whether to color [custom containers](../guide/markdown#custom-containers), [GitH
 Returns layout-related data. The returned object has the following type:
 
 ```ts
-interface {
+type LayoutData = {
   isHome: ComputedRef<boolean>
 
   sidebar: Readonly<ShallowRef<DefaultTheme.SidebarItem[]>>
