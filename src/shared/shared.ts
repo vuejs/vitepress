@@ -154,7 +154,7 @@ export function getLocaleForPath(
       (key) =>
         key !== 'root' &&
         !isExternal(key) &&
-        isActive(relativePath, '', `^/${key}/`, true)
+        isActive(relativePath, '', `^/${escapeRegExp(key)}/`, true)
     ) || 'root'
   )
 }
