@@ -472,6 +472,20 @@ describe('node/markdown/plugins/include', () => {
     expect(html).not.toContain('@include')
   })
 
+  test('rebases relative urls without a leading ./', async () => {
+    await write(
+      'sub/part.md',
+      '![img](assets/img.png) [link](target.md?next=https://example.com/x#section) [here](#section)'
+    )
+
+    const { html, env } = await render('<!-- @include: ./sub/part.md -->\n')
+    const target = './sub/target.html?next=https://example.com/x#section'
+    expect(html).toContain('src="./sub/assets/img.png"')
+    expect(html).toContain(`href="${target}"`)
+    expect(html).toContain('href="#section"')
+    expect(env.links).toEqual([target])
+  })
+
   test('rebases urls through nested includes', async () => {
     await write(
       'a/one.md',
@@ -557,12 +571,13 @@ describe('node/markdown/plugins/include', () => {
   test('does not rebase absolute or external urls', async () => {
     await write(
       'sub/part.md',
-      '[ext](https://example.com/x)\n\n[abs](/abs/target.md)\n'
+      '[ext](https://example.com/x) [abs](/abs/target.md) [custom](web+demo:item)\n'
     )
 
     const { html } = await render('<!-- @include: ./sub/part.md -->\n')
     expect(html).toContain('href="https://example.com/x"')
     expect(html).toContain('href="/abs/target.html"')
+    expect(html).toContain('href="web+demo:item"')
   })
 
   test('does not rebase destinations resolved from frontmatter', async () => {

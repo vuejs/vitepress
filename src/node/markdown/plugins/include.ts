@@ -30,6 +30,7 @@ const regionRE = /#([^\s{]+)$/
 const separatorRE = /[\\/]/
 const fenceRE = /^ {0,3}(`{3,}|~{3,})(.*)/
 const rebaseMarkerRE = /^[ \t]*<!-- @include-(?:start: (.*)|end) -->[ \t]*$/gm
+const skipRebaseRE = /^(?:[/?#]|[a-z][a-z\d+.-]*:)/i
 
 // per-render stacks of included-file directories, driven by the rebase
 // markers while rendering
@@ -277,10 +278,12 @@ function registerRebaseRules(md: MarkdownItAsync) {
         const url = token.attrGet(attr)
         // a destination resolved from `$frontmatter` belongs to the page the
         // frontmatter came from, not to the included file
-        if (url?.[0] === '.' && !token.meta?.frontmatterDest) {
-          const rebased = slash(
-            path.join(path.relative(path.dirname(file), dir), url)
-          )
+        if (url && !skipRebaseRE.test(url) && !token.meta?.frontmatterDest) {
+          // Only normalize the path, since a query may contain another URL.
+          const pathname = url.replace(/[?#].*$/, '')
+          const rebased =
+            slash(path.join(path.relative(path.dirname(file), dir), pathname)) +
+            url.slice(pathname.length)
           token.attrSet(attr, rebased[0] === '.' ? rebased : `./${rebased}`)
         }
       }
