@@ -51,10 +51,11 @@ export function normalizeLink(url: string): string {
       ? url
       : url.replace(
           /(?:(^\.+)\/)?.*$/,
-          `$1${pathname.replace(
-            /(\.md)?$/,
-            site.value.cleanUrls ? '' : '.html'
-          )}${search}${hash}`
+          (_, prefix = '') =>
+            `${prefix}${pathname.replace(
+              /(\.md)?$/,
+              site.value.cleanUrls ? '' : '.html'
+            )}${search}${hash}`
         )
 
   if (isRelativeBase(site.value.base) && !site.value.cleanUrls) {
