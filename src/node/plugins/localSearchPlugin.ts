@@ -12,6 +12,7 @@ import {
   createMarkdownRenderer,
   mergeMarkdownLocales
 } from '../markdown/markdown'
+import type { createMarkdownToVueRenderFn } from '../markdownToVue'
 import {
   getLocaleForPath,
   slash,
@@ -37,7 +38,9 @@ interface IndexObject {
 
 export async function localSearchPlugin(
   siteConfig: SiteConfig<DefaultTheme.Config>,
-  ssr = false
+  ssr = false,
+  getPageRenderFn?: () =>
+    Awaited<ReturnType<typeof createMarkdownToVueRenderFn>> | undefined
 ): Promise<Plugin> {
   if (siteConfig.site.themeConfig?.search?.provider !== 'local') {
     return {
@@ -80,10 +83,30 @@ export async function localSearchPlugin(
     })
     if (options._render) {
       return options._render(raw, env, md)
-    } else {
-      const html = await md.renderAsync(raw, env)
-      return env.frontmatter?.search === false ? '' : html
     }
+    const renderPage = getReusablePageRender(relativePath)
+    if (renderPage) {
+      // same renderer and source as the page itself, so take its html (and
+      // its compile cache) instead of rendering the markdown again
+      return (await renderPage(raw, slash(file))).searchHtml ?? ''
+    }
+    const html = await md.renderAsync(raw, env)
+    return env.frontmatter?.search === false ? '' : html
+  }
+
+  // builds only: in dev this would compile every page through the page
+  // pipeline at startup. a custom splitter keeps getting the html it gets
+  // today, as the page render can differ in link urls
+  function getReusablePageRender(relativePath: string) {
+    if (
+      server ||
+      options.miniSearch?._splitIntoSections ||
+      siteConfig.markdown?.cache === false ||
+      // the page source of a dynamic route is not the file on disk
+      siteConfig.dynamicRoutes.some((r) => r.path === relativePath)
+    )
+      return
+    return getPageRenderFn?.()
   }
 
   const indexByLocales = new Map<string, MiniSearch<IndexObject>>()
