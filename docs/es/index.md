@@ -8,7 +8,7 @@ hero:
   tagline: Markdown para obtener lindos documentos en minutos
   actions:
     - theme: brand
-      text: Qué es VitePress?
+      text: ¿Qué es VitePress?
       link: ./guide/what-is-vitepress
     - theme: alt
       text: Iniciar

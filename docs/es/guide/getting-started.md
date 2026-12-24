@@ -13,7 +13,7 @@ Puede experimentar VitePress directamente en su navegador en [StackBlitz](https:
 ### Prerrequisitos {#prerequisites}
 
 - [Node.js](https://nodejs.org/) versión 22 o superior.
-- Terminal para acessar VitePress a través de su interfaz de linea de comando (CLI).
+- Terminal para acceder a VitePress a través de su interfaz de línea de comandos (CLI).
 - Editor de texto con soporte a sintaxis [Markdown](https://en.wikipedia.org/wiki/Markdown).
   - [VSCode](https://code.visualstudio.com/) es recomendado, junto con la [extensión oficial Vue](https://marketplace.visualstudio.com/items?itemName=Vue.volar).
 
@@ -47,7 +47,7 @@ VitePress es un paquete apenas para ESM. No use `require()` para importarlo, y a
 
 ### Asistente de Instalación {#setup-wizard}
 
-VitePress tiene embutido un asistente de instalación por linea de comando que ayudará a construir un proyecto básico. Después de la instalación, inicie el asistente ejecutando:
+VitePress tiene integrado un asistente de instalación por línea de comandos que ayudará a construir un proyecto básico. Después de la instalación, inicie el asistente ejecutando:
 
 ::: code-group
 
@@ -77,7 +77,7 @@ Será saludado con algunas preguntas simples:
 Si tiene la intención de realizar una personalización que usa componentes Vue o APIs, debe instalar explicitamente `vue` como una dependencia correspondiente.
 :::
 
-## Estrutura de Archivos {#file-structure}
+## Estructura de Archivos {#file-structure}
 
 Se está construyendo un sitio VitePress individual, puede desarrollar su sitio en el directorio actual (`./`). Sin embargo, si está instalando VitePress en un proyecto existente junto con otro código fuente, es recomendado construir el sitio en un directorio anidado (e.g. `./docs`) para que esté separado del resto de su proyecto.
 
@@ -186,11 +186,11 @@ $ bun vitepress dev docs
 
 :::
 
-Más usos de la linea de comandos están documaentados en la [Referencia CLI](../reference/cli).
+Más usos de la línea de comandos están documentados en la [Referencia CLI](../reference/cli).
 
 El servidor de desarrollo debe estar corriendo en `http://localhost:5173`. Visite la URL en su navegador para ver su nuevo sitio en acción!
 
-## Qué viene después? {#what-s-next}
+## ¿Qué viene después? {#what-s-next}
 
 - Para entender mejor cómo archivos Markdown son mapeados en HTML, consulte la [Guía de Enrutamiento](./routing).
 

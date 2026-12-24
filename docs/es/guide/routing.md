@@ -250,7 +250,7 @@ Las páginas HTML generadas serán:
 
 Una ruta dinámica puede contener múltiples parámetros:
 
-**Estrutura de Archivo**
+**Estructura de Archivos**
 
 ```
 .
