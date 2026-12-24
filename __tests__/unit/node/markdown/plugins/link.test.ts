@@ -29,6 +29,23 @@ describe('node/markdown/plugins/link', () => {
     )
   })
 
+  test('keeps the text fragment delimiter literal before the hash', async () => {
+    const html = await md.renderAsync(
+      '[Search](/search.md?q=:~:text=hello) [External](https://example.com/?q=:~:)'
+    )
+
+    expect(html).toContain('href="/search.html?q=:~:text=hello"')
+    expect(html).toContain('href="https://example.com/?q=:~:"')
+  })
+
+  test('preserves the entire directive after the first delimiter', async () => {
+    const html = await md.renderAsync(
+      '[Section](/guide.md?q=:~:#Hello%20World:~:text=a:~:b)'
+    )
+
+    expect(html).toContain('href="/guide.html?q=:~:#hello-world:~:text=a:~:b"')
+  })
+
   test('continues to normalize regular heading hashes', async () => {
     const html = await md.renderAsync(
       '[Section](/guide/getting-started#Hello%20World)',
