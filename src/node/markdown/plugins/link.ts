@@ -52,7 +52,10 @@ export const linkPlugin = (
       token.attrGet('class') !== 'header-anchor' // header anchors are already normalized
     ) {
       const hrefAttr = token.attrs![hrefIndex]
-      let [url, frag] = hrefAttr[1].split(':~:', 2)
+      const href = hrefAttr[1]
+      const hashIndex = href.indexOf('#')
+      const directiveIndex = hashIndex < 0 ? -1 : href.indexOf(':~:', hashIndex)
+      const url = directiveIndex < 0 ? href : href.slice(0, directiveIndex)
       hrefAttr[1] = url
       if (isExternal(url)) {
         Object.entries(externalAttrs).forEach(([key, val]) => {
@@ -95,8 +98,9 @@ export const linkPlugin = (
           }
         }
       }
-      if (frag) {
-        hrefAttr[1] += (hrefAttr[1].includes('#') ? '' : '#') + ':~:' + frag
+      if (directiveIndex >= 0) {
+        hrefAttr[1] +=
+          (hrefAttr[1].includes('#') ? '' : '#') + href.slice(directiveIndex)
       }
     }
     return self.renderToken(tokens, idx, options)
