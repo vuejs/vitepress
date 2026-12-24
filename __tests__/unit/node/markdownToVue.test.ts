@@ -2,9 +2,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { resolveConfig } from 'node/config'
+import { resolveConfig, type SiteConfig } from 'node/config'
 import { disposeMdItInstance } from 'node/markdown/markdown'
 import { createMarkdownToVueRenderFn } from 'node/markdownToVue'
+import { compileScript, parse } from 'vue/compiler-sfc'
 
 describe('node/markdownToVue', () => {
   let root: string | undefined
@@ -198,3 +199,68 @@ describe('node/markdownToVue', () => {
     expect(warnings).toHaveLength(0)
   })
 })
+
+describe('node/markdownToVue vapor', () => {
+  test.each([
+    ['plain markdown', ''],
+    ['default export', '<script>\nexport default { name: "Page" }\n</script>'],
+    [
+      'named default',
+      '<script>\nconst Page = {}\nexport { Page as default }\n</script>'
+    ],
+    ['JavaScript', '<script lang="js">export const n = 1</script>'],
+    ['empty setup', '<script setup></script>'],
+    ['TypeScript', '<script lang="ts">export const n: number = 1</script>'],
+    ['script setup', '<script setup lang="ts">const n: number = 1</script>'],
+    ['script vapor', '<script vapor>const n = 1</script>']
+  ])('compiles %s as a Vapor page', async (_, script) => {
+    const render = await createRenderFn()
+    const filename = `${process.cwd()}/index.md`
+    const { vueSrc } = await render(`${script}\n\n# Hello`, filename)
+    const { descriptor, errors } = parse(vueSrc, { filename })
+    expect(errors).toEqual([])
+    expect(descriptor.vapor).toBe(true)
+    const { content } = compileScript(descriptor, {
+      id: 'page',
+      inlineTemplate: true
+    })
+    expect(content).toMatch(/__vapor: true|defineVaporComponent/)
+    expect(content).toContain('export const __pageData')
+    if (script.includes('const n')) expect(content).toContain('const n')
+  })
+})
+
+function createRenderFn() {
+  return createMarkdownToVueRenderFn(
+    process.cwd(),
+    { cache: false },
+    '/',
+    false,
+    false,
+    createSiteConfig()
+  )
+}
+
+function createSiteConfig(): SiteConfig {
+  return {
+    __dirty: true,
+    pages: [],
+    dynamicRoutes: [],
+    rewrites: { map: {}, inv: {} },
+    site: {
+      base: '/',
+      lang: 'en-US',
+      dir: 'ltr',
+      title: '',
+      description: '',
+      head: [],
+      appearance: true,
+      themeConfig: {},
+      scrollOffset: 0,
+      locales: {},
+      router: { prefetchLinks: true }
+    },
+    vue: { features: { vapor: true } },
+    ignoreDeadLinks: true
+  } as unknown as SiteConfig
+}

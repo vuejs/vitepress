@@ -14,6 +14,19 @@ minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
   - tinyexec@1.5.1
+  - '@vitejs/plugin-vue@6.1.2'
+  - '@vue/compiler-core@3.6.0-rc.20'
+  - '@vue/compiler-dom@3.6.0-rc.20'
+  - '@vue/compiler-sfc@3.6.0-rc.20'
+  - '@vue/compiler-ssr@3.6.0-rc.20'
+  - '@vue/compiler-vapor@3.6.0-rc.20'
+  - '@vue/reactivity@3.6.0-rc.20'
+  - '@vue/runtime-core@3.6.0-rc.20'
+  - '@vue/runtime-dom@3.6.0-rc.20'
+  - '@vue/runtime-vapor@3.6.0-rc.20'
+  - '@vue/server-renderer@3.6.0-rc.20'
+  - '@vue/shared@3.6.0-rc.20'
+  - vue@3.6.0-rc.20
 
 shellEmulator: true
 

@@ -4,7 +4,7 @@ import {
   stripStaticContent
 } from 'node/utils/leanChunk'
 
-// html arguments as rolldown prints them in renderChunk: json-escaped double
+// html arguments as emitted by the Vue compiler: json-escaped double
 // quoted literals (single quotes kept for safety), joined with `+` around a
 // hoisted asset import or around one the bundler inlined
 const escaped = String.raw`"<p id=\"a\">one \\ two\nthree</p>"`
@@ -27,6 +27,15 @@ describe('node/utils/leanChunk', () => {
     )
   })
 
+  test('preserves code between static Vapor templates on one line', () => {
+    const code = `_template(${escaped}, 2), mount(), _template(${single}, 3)`
+    const marked = injectStaticMarkers(code, true)
+    expect(stripStaticContent(marked)).toBe(
+      '_template("", 2), mount(), _template("", 3)'
+    )
+    expect(removeStaticMarkers(marked)).toBe(code)
+  })
+
   test('spans html joined around asset imports', () => {
     const code = `f(${call(joined, 3)})`
 
@@ -41,7 +50,7 @@ describe('node/utils/leanChunk', () => {
       'createStaticVNode(html, 1)',
       'createStaticVNode("a" + b, 1)',
       'createStaticVNode("a", n)',
-      '_createStaticVNode("a", 1)'
+      'other_createStaticVNode("a", 1)'
     ]) {
       expect(injectStaticMarkers(code)).toBe(code)
     }
