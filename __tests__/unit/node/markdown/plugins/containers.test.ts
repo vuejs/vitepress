@@ -1,3 +1,5 @@
+import { MarkdownItAsync } from 'markdown-it-async'
+import { containerPlugin } from 'node/markdown/plugins/containers'
 import {
   createMarkdownRenderer,
   disposeMdItInstance,
@@ -22,6 +24,39 @@ async function render(
   )
   return md.renderAsync(src, env)
 }
+
+describe('unknown container warnings', () => {
+  test('warns once for an unknown container without changing its output', async () => {
+    const md = new MarkdownItAsync()
+    const logger = { warn: vi.fn() }
+    containerPlugin(md, undefined, { logger })
+    const html = await md.renderAsync('::: misspelled\ncontent\n:::')
+    expect(html).toContain('::: misspelled')
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      '[vitepress] Unknown markdown container: misspelled'
+    )
+  })
+
+  test.each([
+    '::: tip\ncontent\n:::',
+    '::: note\ncontent\n:::',
+    '::: success\ncontent\n:::',
+    '```md\n::: misspelled\ncontent\n:::\n```',
+    '`::: misspelled`',
+    '\\::: misspelled',
+    '::: raw\n<div>::: misspelled</div>\n:::'
+  ])('does not warn for supported or literal syntax: %s', async (src) => {
+    const md = new MarkdownItAsync()
+    const logger = { warn: vi.fn() }
+    containerPlugin(
+      md,
+      { customContainers: { success: 'SUCCESS' } },
+      { logger }
+    )
+    await md.renderAsync(src)
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+})
 
 describe('node/markdown/plugins/containers', () => {
   test('renders built-in containers with default titles', async () => {

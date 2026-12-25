@@ -431,7 +431,7 @@ export async function createMarkdownRenderer(
   }
   const containerOptions = normalizePluginOptions(options.container)
   if (options.container !== false) {
-    containerPlugin(md, containerOptions, { locales: options.locales })
+    containerPlugin(md, containerOptions, { locales: options.locales, logger })
   }
   if (options.gfmAlerts !== false) {
     gitHubAlertsPlugin(md, containerOptions, { locales: options.locales })

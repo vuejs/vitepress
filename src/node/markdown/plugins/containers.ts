@@ -2,6 +2,7 @@ import { container } from '@mdit/plugin-container'
 import type { MarkdownItAsync } from 'markdown-it-async'
 import type { RenderRule } from 'markdown-it/lib/renderer.mjs'
 import type Token from 'markdown-it/lib/token.mjs'
+import type { Logger } from 'vite'
 
 import type {
   ContainerOptions,
@@ -17,6 +18,7 @@ export interface ContainerPluginOptions {
    * Per-locale overrides for container titles, keyed by locale index.
    */
   locales?: Record<string, MarkdownLocaleOptions | undefined>
+  logger?: Pick<Logger, 'warn'>
 }
 
 const containerLabels = [
@@ -35,7 +37,7 @@ const alertMarkerRE = /^\[!([\w-]+)\]([^\n\r]*)/
 export const containerPlugin = (
   md: MarkdownItAsync,
   options?: ContainerOptions,
-  { locales }: ContainerPluginOptions = {}
+  { locales, logger = console }: ContainerPluginOptions = {}
 ) => {
   md
     // explicitly escape Vue syntax
@@ -64,6 +66,28 @@ export const containerPlugin = (
       closeRender: () => (name === 'details' ? `</details>\n` : `</div>\n`)
     })
   }
+
+  const supported = new Set([
+    ...Object.keys(titles.base),
+    'v-pre',
+    'raw',
+    'code-group'
+  ])
+  md.core.ruler.after('block', 'vitepress_unknown_containers', (state) => {
+    if (state.inlineMode) return
+    for (const token of state.tokens) {
+      if (token.type !== 'inline') continue
+      // Recognized containers are already block tokens; code fences and
+      // escaped or inline-code examples are left out of this scan.
+      for (const match of token.content.matchAll(
+        /^ {0,3}:{3,}[ \t]*([A-Za-z][\w-]*)(?=[ \t]|$)/gm
+      )) {
+        if (!supported.has(match[1])) {
+          logger.warn(`[vitepress] Unknown markdown container: ${match[1]}`)
+        }
+      }
+    }
+  })
 }
 
 interface LocaleTitles {
