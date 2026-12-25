@@ -113,6 +113,11 @@ export const linkPlugin = (
     const explicitIndex = isRelativeBase(base) && !env.cleanUrls
 
     let cleanUrl = url.replace(/[?#].*$/, '')
+    const reportTransformedUrl =
+      !env.cleanUrls &&
+      !cleanUrl.endsWith('.html') &&
+      !cleanUrl.endsWith('.md') &&
+      /\.[^/]+$/.test(cleanUrl)
     const indexMatch = cleanUrl.match(indexRE)
     if (indexMatch) {
       cleanUrl = indexMatch[1] + (explicitIndex ? 'index.html' : '')
@@ -142,7 +147,12 @@ export const linkPlugin = (
     }
 
     // export it for existence check
-    pushLink(url.replace(/\.html$/, ''), env, line)
+    pushLink(
+      url.replace(/\.html$/, ''),
+      env,
+      line,
+      reportTransformedUrl ? url : undefined
+    )
 
     // markdown-it encodes the uri
     hrefAttr[1] = decodeURI(url)
@@ -152,9 +162,11 @@ export const linkPlugin = (
     return str ? encodeURI('#' + slugify(decodeURI(str).slice(1))) : ''
   }
 
-  function pushLink(link: string, env: MarkdownEnv, line?: number) {
+  function pushLink(link: string, env: MarkdownEnv, line?: number, url = link) {
     const links = env.links || (env.links = [])
     links.push(link)
+    const linkUrls = env.linkUrls || (env.linkUrls = [])
+    linkUrls[links.length - 1] = url
     if (line != null) {
       const linkLines = env.linkLines || (env.linkLines = [])
       linkLines[links.length - 1] = line

@@ -593,6 +593,7 @@ export interface MarkdownEnv {
    * The URLs of the links collected from the page for the dead link check.
    */
   links?: string[]
+  linkUrls?: string[]
   /**
    * The line numbers at which each of `links` appears in the source.
    */
