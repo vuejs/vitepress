@@ -164,7 +164,8 @@ export async function createMarkdownToVueRenderFn(
       relativizeUrls: true,
       includes: [],
       realPath: fileOrig,
-      localeIndex
+      localeIndex,
+      shouldIgnoreDeadLink
     }
     let html: string
     try {
