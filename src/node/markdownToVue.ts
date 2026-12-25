@@ -211,7 +211,7 @@ export async function createMarkdownToVueRenderFn(
 
       return siteConfig.ignoreDeadLinks.some((ignore) => {
         if (typeof ignore === 'string') return url === ignore
-        if (ignore instanceof RegExp) return ignore.test(url)
+        if (ignore instanceof RegExp) return url.search(ignore) !== -1
         if (typeof ignore === 'function') return ignore(url, fileOrig)
         return false
       })
