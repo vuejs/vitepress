@@ -95,7 +95,7 @@ withDefaults(defineProps<Props>(), {
 }
 
 .VPTeamMembersItem.small .links {
-  margin: 0 -1rem -1.25rem;
+  margin: auto -1rem -1.25rem;
   padding: 0.625rem 0 0;
 }
 
@@ -131,16 +131,21 @@ withDefaults(defineProps<Props>(), {
 }
 
 .VPTeamMembersItem.medium .links {
-  margin: 0 -1rem -0.75rem;
+  margin: auto -1rem -0.75rem;
   padding: 1rem 0.75rem 0;
 }
 
 .profile {
+  display: flex;
+  flex-direction: column;
   flex-grow: 1;
   background-color: var(--vp-c-bg-soft);
 }
 
 .data {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
   text-align: center;
 }
 
