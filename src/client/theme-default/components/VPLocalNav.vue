@@ -31,7 +31,9 @@ onMounted(() => {
   probe.remove()
 })
 
-const isScrolled = computed(() => y.value >= navHeight.value)
+const isScrolled = computed(
+  () => y.value > 0 && y.value >= navHeight.value
+)
 </script>
 
 <template>
