@@ -42,6 +42,30 @@ describe('node/markdownToVue', () => {
     })
   })
 
+  test.each([/^\.\/drafts\//g, /^\.\/drafts\//y])(
+    'checks each dead link independently with %s',
+    async (pattern) => {
+      root = await mkdtemp(path.join(tmpdir(), 'vitepress-dead-link-'))
+      const file = path.join(root, 'index.md')
+      const src = '[A](./drafts/a.md)\n[B](./drafts/b.md)\n[C](./missing.md)'
+      await writeFile(file, src)
+
+      const siteConfig = await resolveConfig(root, 'build', 'production')
+      siteConfig.ignoreDeadLinks = [pattern]
+      const render = await createMarkdownToVueRenderFn(
+        siteConfig.srcDir,
+        { cache: false },
+        '/',
+        false,
+        false,
+        siteConfig
+      )
+
+      const result = await render(src, file)
+      expect(result.deadLinks.map(({ url }) => url)).toEqual(['./missing'])
+    }
+  )
+
   test('records source line numbers after frontmatter', async () => {
     root = await mkdtemp(path.join(tmpdir(), 'vitepress-dead-link-'))
 
