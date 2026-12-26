@@ -1,9 +1,10 @@
 <script lang="ts" setup>
-import { useWindowScroll } from '@vueuse/core'
+import { useMounted, useWindowScroll } from '@vueuse/core'
 import { computed, onMounted, ref } from 'vue'
 
 import { useData } from '../composables/data'
 import { useLayout } from '../composables/layout'
+import { resolveOutlineLevels } from '../composables/outline'
 import VPLocalNavOutlineDropdown from './VPLocalNavOutlineDropdown.vue'
 
 defineProps<{
@@ -14,9 +15,24 @@ defineEmits<{
   (e: 'open-menu'): void
 }>()
 
-const { theme } = useData()
+const { theme, frontmatter } = useData()
 const { isHome, hasSidebar, headers, hasLocalNav } = useLayout()
 const { y } = useWindowScroll()
+const isMounted = useMounted()
+
+// headers are only collected after mount, so until then expose the outline
+// levels and let CSS predict the local nav from the server-rendered headings
+const pendingClasses = computed(() => {
+  if (isMounted.value) return []
+  const levels = resolveOutlineLevels(
+    frontmatter.value.outline ?? theme.value.outline
+  )
+  const classes: string[] = []
+  if (levels) {
+    for (let l = levels[0]; l <= levels[1]; l++) classes.push(`pending-h${l}`)
+  }
+  return classes
+})
 
 const navHeight = ref(0)
 
@@ -36,13 +52,19 @@ const isScrolled = computed(() => y.value >= navHeight.value)
 
 <template>
   <div
-    v-if="!isHome && (hasLocalNav || hasSidebar || isScrolled)"
+    v-if="
+      !isHome &&
+      (hasLocalNav || hasSidebar || isScrolled || pendingClasses.length)
+    "
     class="VPLocalNav"
-    :class="{
-      'has-sidebar': hasSidebar,
-      'empty': !hasLocalNav,
-      'fixed': !hasLocalNav && !hasSidebar
-    }"
+    :class="[
+      {
+        'has-sidebar': hasSidebar,
+        'empty': !hasLocalNav,
+        'fixed': !hasLocalNav && !hasSidebar && isMounted
+      },
+      pendingClasses
+    ]"
   >
     <div class="container">
       <button
@@ -91,6 +113,12 @@ const isScrolled = computed(() => y.value >= navHeight.value)
 
 .VPLocalNav.fixed {
   position: fixed;
+}
+
+/* before mount, an empty local nav without a sidebar is only rendered so
+   that the rules below can reveal it */
+.VPLocalNav.empty:not(.has-sidebar, .fixed) {
+  display: none;
 }
 
 @media (min-width: 60rem) {
@@ -158,6 +186,22 @@ const isScrolled = computed(() => y.value >= navHeight.value)
   .menu,
   :deep(.VPLocalNavOutlineDropdown > button) {
     padding: 0.75rem 2rem 0.6875rem;
+  }
+}
+</style>
+
+<style>
+/* before mount, reveal the local nav when the page has a heading that the
+   outline would list, mirroring getHeaders(); a heading can only be ignored
+   by an ignore-header at its own or a higher level */
+@media (width < 80rem) {
+  :root:not(:has(.VPDoc h1.ignore-header)):has(.VPDoc h1[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h1,
+  :root:not(:has(.VPDoc :is(h1, h2).ignore-header)):has(.VPDoc h2[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h2,
+  :root:not(:has(.VPDoc :is(h1, h2, h3).ignore-header)):has(.VPDoc h3[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h3,
+  :root:not(:has(.VPDoc :is(h1, h2, h3, h4).ignore-header)):has(.VPDoc h4[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h4,
+  :root:not(:has(.VPDoc :is(h1, h2, h3, h4, h5).ignore-header)):has(.VPDoc h5[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h5,
+  :root:not(:has(.VPDoc :is(h1, h2, h3, h4, h5, h6).ignore-header)):has(.VPDoc h6[id]:not([id=''], :empty)) .VPLocalNav.empty.pending-h6 {
+    display: block;
   }
 }
 </style>

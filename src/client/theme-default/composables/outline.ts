@@ -53,12 +53,11 @@ function serializeHeader(h: Element): string {
   return ret.trim()
 }
 
-export function resolveHeaders(
-  headers: DefaultTheme.OutlineItem[],
+export function resolveOutlineLevels(
   range?: DefaultTheme.Config['outline']
-): DefaultTheme.OutlineItem[] {
+): [number, number] | undefined {
   if (range === false) {
-    return []
+    return
   }
 
   const levelsRange =
@@ -66,14 +65,19 @@ export function resolveHeaders(
       ? range.level
       : range) || 2
 
-  const [high, low]: [number, number] =
-    typeof levelsRange === 'number'
-      ? [levelsRange, levelsRange]
-      : levelsRange === 'deep'
-        ? [2, 6]
-        : levelsRange
+  return typeof levelsRange === 'number'
+    ? [levelsRange, levelsRange]
+    : levelsRange === 'deep'
+      ? [2, 6]
+      : levelsRange
+}
 
-  return buildTree(headers, high, low)
+export function resolveHeaders(
+  headers: DefaultTheme.OutlineItem[],
+  range?: DefaultTheme.Config['outline']
+): DefaultTheme.OutlineItem[] {
+  const levels = resolveOutlineLevels(range)
+  return levels ? buildTree(headers, ...levels) : []
 }
 
 export function useActiveAnchor(
