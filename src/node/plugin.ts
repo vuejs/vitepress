@@ -120,6 +120,18 @@ export async function createVitePressPlugin(
       : code
   }
 
+  // vue/compiler-sfc remembers the last 500 sources it parsed, syntax trees
+  // included. Every edit of a page is a new source, so forget the older ones.
+  const pruneParseCache = (id: string, source: string) => {
+    const cache = vuePlugin.api?.options.compiler?.parseCache
+    if (!cache) return
+    for (const [key, { descriptor }] of [...cache]) {
+      if (descriptor.filename === id && descriptor.source !== source) {
+        cache.delete(key)
+      }
+    }
+  }
+
   let siteData = site
   let allDeadLinks: MarkdownCompileResult['deadLinks'] = []
   let config: ResolvedConfig
@@ -271,7 +283,9 @@ export async function createVitePressPlugin(
               data: payload
             })
           }
-          return processClientJS(vueSrc, id)
+          const vueCode = processClientJS(vueSrc, id)
+          if (this.environment.mode === 'dev') pruneParseCache(id, vueCode)
+          return vueCode
         }
         if (docsearchRE.test(normalizePath(id))) {
           return code
