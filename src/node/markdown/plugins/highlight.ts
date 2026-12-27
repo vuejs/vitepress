@@ -13,6 +13,7 @@ import type { Logger } from 'vite'
 
 import { isShell } from '../../shared'
 import type { MarkdownOptions, ThemeOptions } from '../markdown'
+import { getLineNumberStart, transformerLineNumbers } from './lineNumbers'
 
 const nanoid = customAlphabet('abcdefghijklmnopqrstuvwxyz', 10)
 
@@ -102,6 +103,10 @@ export async function highlight(
 
   return [
     async (str, lang, attrs) => {
+      const start =
+        options.preWrapper === false
+          ? undefined
+          : getLineNumberStart(`${lang} ${attrs}`, options.lineNumbers)
       const match = langRE.exec(lang)
       if (match) {
         const orig = lang
@@ -189,7 +194,8 @@ export async function highlight(
               })
             }
           },
-          ...userTransformers
+          ...userTransformers,
+          ...(start === undefined ? [] : [transformerLineNumbers(start)])
         ],
         meta: { __raw: attrs },
         ...(typeof theme === 'object' && 'light' in theme && 'dark' in theme

@@ -406,6 +406,9 @@ export async function createMarkdownRenderer(
 
   md = new MarkdownItAsync({ html: true, linkify: true, highlight, ...options })
 
+  // Save the wrapped highlighter before plugins can replace it.
+  const shikiHighlight = options.highlight ? undefined : md.options.highlight
+
   md.linkify.set({ fuzzyLink: false })
   restoreEntities(md)
 
@@ -424,7 +427,7 @@ export async function createMarkdownRenderer(
       locales: options.locales
     })
     // must be applied after preWrapper as it augments its output
-    lineNumberPlugin(md, options.lineNumbers)
+    lineNumberPlugin(md, options.lineNumbers, shikiHighlight)
   }
   if (options.snippet !== false) {
     snippetPlugin(md, srcDir, normalizePluginOptions(options.snippet), logger)

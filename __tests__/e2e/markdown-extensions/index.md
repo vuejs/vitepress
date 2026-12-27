@@ -112,7 +112,7 @@ export default {
 
 ### Comment Highlight
 
-```js
+```js:line-numbers
 export default { // [!code focus]
   data() { // [!code hl]
     return {

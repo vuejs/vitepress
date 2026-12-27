@@ -207,6 +207,19 @@ describe('Line Highlighting in Code Blocks', () => {
 })
 
 describe('Line Numbers', () => {
+  test('aligns line numbers with diff rows', async () => {
+    const block = page.locator('#comment-highlight + div')
+    const lines = block.locator('code > .line')
+    const numbers = block.locator('.line-numbers-wrapper > span')
+    expect(await numbers.count()).toBe(await lines.count())
+    expect((await numbers.allTextContents()).slice(2, 6)).toEqual([
+      '3',
+      '',
+      '4',
+      '5'
+    ])
+  })
+
   test('render line numbers', async () => {
     const div = page.locator('#line-numbers + div')
     expect(await getClassList(div)).toContain('line-numbers-mode')

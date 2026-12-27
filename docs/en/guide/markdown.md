@@ -623,7 +623,7 @@ export default {
 
 ## Colored Diffs in Code Blocks
 
-Adding the `// [!code --]` or `// [!code ++]` comments on a line will create a diff of that line, while keeping the colors of the codeblock.
+Adding the `// [!code --]` or `// [!code ++]` comments on a line will create a diff of that line, while keeping the colors of the codeblock. When [line numbers](#line-numbers) are enabled, removed lines leave a blank space in the gutter. Added lines are numbered as usual.
 
 **Input**
 
