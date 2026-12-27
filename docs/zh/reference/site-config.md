@@ -388,7 +388,7 @@ export default {
 
 ### srcExclude
 
-- 类型：`string`
+- 类型：`string[]`
 - 默认值： `undefined`
 
 用于匹配应排除作为源内容输出的 markdown 文件，语法详见 [glob pattern](https://github.com/mrmlnc/fast-glob#pattern-syntax)。

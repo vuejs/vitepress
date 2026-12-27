@@ -121,7 +121,7 @@ interface Router {
 
 - **Type**: `(path: string) => string`
 
-将配置的 [`base`](./site-config#base) 追加到给定的 URL 路径。另请参阅 [Base URL](../guide/asset-handling#base-url)。
+将配置的 [`base`](./site-config#base) 添加到给定的 URL 路径前面。另请参阅 [Base URL](../guide/asset-handling#base-url)。
 
 ## `<Content />` <Badge type="info" text="component" />
 
