@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -15,7 +15,10 @@ describe('node/plugin parse cache', () => {
   beforeEach(async () => {
     clearCache()
     disposeMdItInstance()
-    root = await mkdtemp(path.join(tmpdir(), 'vitepress-parse-cache-'))
+    // vite only serves files below the real path of the root
+    root = await realpath(
+      await mkdtemp(path.join(tmpdir(), 'vitepress-parse-cache-'))
+    )
     server = await createServer(root, {
       middlewareMode: true,
       watch: null,
