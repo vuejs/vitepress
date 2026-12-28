@@ -342,6 +342,16 @@ pethost deploy
 
 It finds the script that runs `vitepress build`, writes a `Dockerfile` that runs it and serves `docs/.vitepress/dist`, and prints the site's address. For GitHub deploys and your own domain, see the [Pethost VitePress guide](https://pethost.dev/blog/deploy-vitepress-site/).
 
+### Statpio
+
+After running `npm run docs:build`, run this command to deploy to [Statpio](https://statpio.com) with an API key of your website:
+
+```sh
+npx statpio deploy docs/.vitepress/dist --key <your-api-key>
+```
+
+To try it without an account, drop the `docs/.vitepress/dist` folder on [statpio.com/drop](https://statpio.com/drop).
+
 ### Stormkit
 
 You can deploy your VitePress project to [Stormkit](https://www.stormkit.io) by following these [instructions](https://www.stormkit.io/blog/how-to-deploy-vitepress).
