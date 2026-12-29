@@ -404,7 +404,18 @@ export async function createMarkdownRenderer(
 
   _disposeHighlighter = dispose
 
-  md = new MarkdownItAsync({ html: true, linkify: true, highlight, ...options })
+  // Track calls before plugins can wrap the highlighter. A plugin can
+  // delegate to Shiki for some languages and handle others itself.
+  let shikiCalls = 0
+  md = new MarkdownItAsync({
+    html: true,
+    linkify: true,
+    highlight(code, lang, attrs) {
+      shikiCalls++
+      return highlight(code, lang, attrs)
+    },
+    ...options
+  })
 
   md.linkify.set({ fuzzyLink: false })
   restoreEntities(md)
@@ -424,7 +435,7 @@ export async function createMarkdownRenderer(
       locales: options.locales
     })
     // must be applied after preWrapper as it augments its output
-    lineNumberPlugin(md, options.lineNumbers)
+    lineNumberPlugin(md, options.lineNumbers, () => shikiCalls)
   }
   if (options.snippet !== false) {
     snippetPlugin(md, srcDir, normalizePluginOptions(options.snippet), logger)
