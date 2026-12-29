@@ -1,6 +1,7 @@
 import {
   createMarkdownRenderer,
   disposeMdItInstance,
+  type MarkdownRenderer,
   type MarkdownOptions
 } from 'node/markdown/markdown'
 
@@ -84,6 +85,44 @@ describe('node/markdown/plugins/lineNumbers', () => {
 
     expect(numbers(html)).toEqual(['1', '2'])
   })
+
+  test.each(['preConfig', 'config'] as const)(
+    'renders one gutter per fence when %s wraps the highlighter',
+    async (hook) => {
+      const html = await render(
+        [
+          '```js',
+          'a() // [!code --]',
+          'b()',
+          '```',
+          '',
+          '```other',
+          'one',
+          'two',
+          '```',
+          '',
+          '```js:line-numbers=6',
+          'c()',
+          '```'
+        ].join('\n'),
+        {
+          lineNumbers: true,
+          [hook](md: MarkdownRenderer) {
+            const original = md.options.highlight
+            md.options.highlight = (
+              code: string,
+              lang: string,
+              attrs: string
+            ) =>
+              lang === 'other' ? code.trimEnd() : original(code, lang, attrs)
+          }
+        }
+      )
+
+      expect(html.match(/class="line-numbers-wrapper"/g)).toHaveLength(3)
+      expect(numbers(html)).toEqual(['', '1', '1', '2', '6'])
+    }
+  )
 
   test('keeps plain line numbers with a custom highlighter', async () => {
     const html = await render('```js:line-numbers=4\na\nb\n```', {

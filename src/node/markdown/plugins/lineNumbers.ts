@@ -51,10 +51,11 @@ export function transformerLineNumbers(start: number): ShikiTransformer {
 export const lineNumberPlugin = (
   md: MarkdownItAsync,
   enable = false,
-  shikiHighlight?: MarkdownItAsync['options']['highlight']
+  getShikiCalls: () => number
 ) => {
   const fence = md.renderer.rules.fence!
   md.renderer.rules.fence = (...args) => {
+    const before = getShikiCalls()
     const rawCode = fence(...args)
     const [tokens, idx] = args
     const start = getLineNumberStart(tokens[idx].info, enable)
@@ -64,8 +65,8 @@ export const lineNumberPlugin = (
       /"(language-[^"]*?)"/,
       '"$1 line-numbers-mode"'
     )
-    if (shikiHighlight && md.options.highlight === shikiHighlight)
-      return wrapped
+    // The fence calls highlight synchronously, even for async output.
+    if (getShikiCalls() !== before) return wrapped
 
     // Custom highlighters don't run the Shiki transformer.
     const code = rawCode.slice(
