@@ -22,6 +22,7 @@ import {
   VP_SOURCE_KEY,
   isObject,
   isRelativeBase,
+  mergeHead,
   slash,
   type AdditionalConfig,
   type Awaitable,
@@ -439,7 +440,16 @@ export async function resolveSiteData(
 }
 
 function resolveSiteDataHead(userConfig?: UserConfig): HeadConfig[] {
-  const head = userConfig?.head ?? []
+  // Opt out of Safari Adaptive Dark Mode; user head can override this.
+  const colorSchemeMeta: HeadConfig = [
+    'meta',
+    {
+      name: 'color-scheme',
+      content: userConfig?.appearance === false ? 'light only' : 'light dark'
+    }
+  ]
+
+  const head = mergeHead([colorSchemeMeta], userConfig?.head ?? [])
   if (userConfig?.mpa) return head
 
   // add inline script to apply dark mode, if user enables the feature.
