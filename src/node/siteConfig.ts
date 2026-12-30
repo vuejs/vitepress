@@ -1,15 +1,19 @@
 import type { Options as VuePluginOptions } from '@vitejs/plugin-vue'
 import type { UseDarkOptions } from '@vueuse/core'
-import type { SitemapStreamOptions } from 'sitemap'
+import type {
+  EnumChangefreq,
+  Img,
+  LinkItem,
+  NewsItem,
+  SitemapStreamOptions
+} from 'sitemap'
 import type { Logger, UserConfig as ViteConfig } from 'vite'
 
 import type {
   AdditionalConfigDict,
   AdditionalConfigLoader
 } from '../../types/shared'
-import type { SitemapItem } from './build/generateSitemap'
 import type { MarkdownOptions } from './markdown/markdown'
-import type { ResolvedRouteConfig } from './plugins/dynamicRoutesPlugin'
 import type {
   Awaitable,
   HeadConfig,
@@ -19,6 +23,50 @@ import type {
   SSGContext,
   SiteData
 } from './shared'
+
+export interface UserRouteConfig {
+  params: Record<string, string>
+  content?: string
+}
+
+export type ResolvedRouteConfig = UserRouteConfig & {
+  /**
+   * the raw route (relative to src root), e.g. foo/[bar].md
+   */
+  route: string
+  /**
+   * the actual path with params resolved (relative to src root), e.g. foo/1.md
+   */
+  path: string
+  /**
+   * absolute fs path
+   */
+  fullPath: string
+  /**
+   * the path to the paths loader module
+   */
+  loaderPath: string
+}
+
+// ============================== Patched Types ===============================
+
+export interface SitemapItem {
+  lastmod?: string | number | Date
+  changefreq?: `${EnumChangefreq}`
+  fullPrecisionPriority?: boolean
+  priority?: number
+  news?: NewsItem
+  expires?: string
+  androidLink?: string
+  ampLink?: string
+  url: string
+  video?: any
+  img?: string | Img | (string | Img)[]
+  links?: LinkItem[]
+  lastmodfile?: string | Buffer | URL
+  lastmodISO?: string
+  lastmodrealtime?: boolean
+}
 
 /**
  * A config object, or a function returning one. Both can be async.

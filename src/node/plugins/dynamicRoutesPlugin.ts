@@ -13,35 +13,18 @@ import {
 } from 'vite'
 
 import type { Awaitable } from '../shared'
-import { type SiteConfig, type UserConfig } from '../siteConfig'
+import {
+  type ResolvedRouteConfig,
+  type SiteConfig,
+  type UserConfig,
+  type UserRouteConfig
+} from '../siteConfig'
 import { readTextFile } from '../utils/fs'
 import { glob, normalizeGlob, type GlobOptions } from '../utils/glob'
 import { ModuleGraph } from '../utils/moduleGraph'
 import { resolveRewrites } from './rewritesPlugin'
 
-interface UserRouteConfig {
-  params: Record<string, string>
-  content?: string
-}
-
-export type ResolvedRouteConfig = UserRouteConfig & {
-  /**
-   * the raw route (relative to src root), e.g. foo/[bar].md
-   */
-  route: string
-  /**
-   * the actual path with params resolved (relative to src root), e.g. foo/1.md
-   */
-  path: string
-  /**
-   * absolute fs path
-   */
-  fullPath: string
-  /**
-   * the path to the paths loader module
-   */
-  loaderPath: string
-}
+export type { ResolvedRouteConfig } from '../siteConfig'
 
 export interface RouteModule {
   watch?: string[] | string
