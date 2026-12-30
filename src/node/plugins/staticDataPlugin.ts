@@ -10,6 +10,7 @@ import {
 } from 'vite'
 
 import type { Awaitable } from '../shared'
+import type { SiteConfig } from '../siteConfig'
 import { glob, normalizeGlob, type GlobOptions } from '../utils/glob'
 
 const loaderMatch = /\.data\.m?(j|t)s($|\?)/
@@ -25,14 +26,12 @@ const idToLoaderModulesMap: Record<
 // Map from dependency file to a set of loader module ids
 const depToLoaderModuleIdsMap: Record<string, Set<string>> = Object.create(null)
 
-// During build, the load hook will be called on the same file twice
-// once for client and once for server build. Not only is this wasteful, it
-// also leads to a race condition in loadConfigFromFile() that results in an
-// fs unlink error. So we reuse the same Promise during build to avoid double
-// loading.
-let idToPendingPromiseMap: Record<string, Promise<string> | undefined> =
-  Object.create(null)
-let isBuild = false
+// A fresh site config is resolved for each build. Its client and SSR bundles
+// must share a loader promise so they don't evaluate the same config twice.
+const buildCaches = new WeakMap<
+  SiteConfig,
+  Record<string, Promise<string> | undefined>
+>()
 
 export interface LoaderModule<T = any> {
   watch?: string[] | string
@@ -47,12 +46,8 @@ export function defineLoader<T>(loader: LoaderModule<T>): LoaderModule<T> {
   return loader
 }
 
-export const staticDataPlugin: Plugin = {
+export const staticDataPlugin = (siteConfig: SiteConfig): Plugin => ({
   name: 'vitepress:data',
-
-  configResolved(config) {
-    isBuild = config.command === 'build'
-  },
 
   configureServer(_server) {
     server = _server
@@ -61,8 +56,15 @@ export const staticDataPlugin: Plugin = {
   load: {
     filter: { id: loaderMatch },
     handler(id) {
-      if (isBuild) return (idToPendingPromiseMap[id] ??= loadData(id))
-      return loadData(id)
+      if (this.environment.config.command !== 'build')
+        return loadData(id, server)
+
+      let cache = buildCaches.get(siteConfig)
+      if (!cache) {
+        cache = {}
+        buildCaches.set(siteConfig, cache)
+      }
+      return (cache[id] ??= loadData(id))
     }
   },
 
@@ -97,15 +99,15 @@ export const staticDataPlugin: Plugin = {
 
     return modules.length ? [...existingMods, ...modules] : undefined
   }
-}
+})
 
-async function loadData(id: string): Promise<string> {
+async function loadData(id: string, server?: ViteDevServer): Promise<string> {
   const base = path.dirname(id)
   let watch: LoaderModule['watch']
   let load: LoaderModule['load']
   let options: LoaderModule['options']
 
-  const existing = idToLoaderModulesMap[id]
+  const existing = server && idToLoaderModulesMap[id]
   if (existing) {
     ;({ watch, load, options } = existing)
   } else {
