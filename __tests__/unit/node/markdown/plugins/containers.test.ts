@@ -334,7 +334,7 @@ describe('node/markdown/plugins/containers', () => {
       ':::'
     ].join('\n')
     expect(await render(src)).toMatchInlineSnapshot(`
-      "<div class="vp-code-group"><div class="tabs"><input type="radio" name="group-0" id="tab-1" checked><label data-title="config.js" for="tab-1">config.js</label><input type="radio" name="group-0" id="tab-2" ><label data-title="config.ts" for="tab-2">config.ts</label></div><div class="blocks">
+      "<div class="vp-code-group"><div class="tabs" role="radiogroup" aria-label="Code group 1"><input type="radio" name="group-0" id="tab-1" checked><label data-title="config.js" for="tab-1">config.js</label><input type="radio" name="group-0" id="tab-2" ><label data-title="config.ts" for="tab-2">config.ts</label></div><div class="blocks">
       <div class="language-js active" dir="ltr"><button title="Copy code" data-copied="Copied" class="copy"></button><span class="lang">js</span><pre><code class="language-js">const a = 1
       </code></pre>
       </div><div class="language-ts" dir="ltr"><button title="Copy code" data-copied="Copied" class="copy"></button><span class="lang">ts</span><pre><code class="language-ts">const a: number = 1
@@ -342,6 +342,118 @@ describe('node/markdown/plugins/containers', () => {
       </div></div></div>
       "
     `)
+  })
+
+  test('uses the code-group info as the accessible name', async () => {
+    const src = [
+      '::: code-group Package manager',
+      '',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::'
+    ].join('\n')
+    expect(await render(src)).toContain('aria-label="Package manager"')
+  })
+
+  test('numbers unnamed code groups in the same render', async () => {
+    const src = [
+      '::: code-group',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::',
+      '',
+      '::: code-group',
+      '```ts',
+      'const a: number = 1',
+      '```',
+      ':::'
+    ].join('\n')
+    const html = await render(src)
+    expect(html).toContain('aria-label="Code group 1"')
+    expect(html).toContain('aria-label="Code group 2"')
+  })
+
+  test('uses the default name for a whitespace-only code-group name', async () => {
+    const html = await render('::: code-group   \n```js\nconst a = 1\n```\n:::')
+    expect(html).toContain('aria-label="Code group 1"')
+  })
+
+  test('continues unnamed code-group numbering after a named group', async () => {
+    const src = [
+      '::: code-group Package manager',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::',
+      '',
+      '::: code-group',
+      '```ts',
+      'const a: number = 1',
+      '```',
+      ':::'
+    ].join('\n')
+    const html = await render(src)
+    expect(html).toContain('aria-label="Package manager"')
+    expect(html).toContain('aria-label="Code group 2"')
+  })
+
+  test('names a code group nested in a longer-fence container', async () => {
+    const src = [
+      ':::: info Outer',
+      '::: code-group Package manager',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::',
+      '::::'
+    ].join('\n')
+    const html = await render(src)
+    expect(html).toContain('aria-label="Package manager"')
+  })
+
+  test('keeps markdown syntax in code-group names literal', async () => {
+    const html = await render(
+      '::: code-group **Bold** _italic_ [link](url) <tag>\n```js\nconst a = 1\n```\n:::'
+    )
+    expect(html).toContain(
+      'aria-label="**Bold** _italic_ [link](url) &lt;tag&gt;"'
+    )
+  })
+
+  test('escapes the code-group accessible name', async () => {
+    const src = [
+      '::: code-group A "quoted" <tag> & more',
+      '```js',
+      'const a = 1',
+      '```',
+      ':::'
+    ].join('\n')
+    expect(await render(src)).toContain(
+      'aria-label="A &quot;quoted&quot; &lt;tag&gt; &amp; more"'
+    )
+  })
+
+  test('excludes fence-line attrs from the accessible name', async () => {
+    const html = await render(
+      '::: code-group Install {.x}\n```js\nconst a = 1\n```\n:::'
+    )
+    expect(html).toContain('aria-label="Install"')
+  })
+
+  test('keeps fence-line braces in the accessible name when attrs are disabled', async () => {
+    const html = await render(
+      '::: code-group Install {.x}\n```js\nconst a = 1\n```\n:::',
+      { attrs: false }
+    )
+    expect(html).toContain('aria-label="Install {.x}"')
+  })
+
+  test('restarts unnamed code-group numbering on each render', async () => {
+    const src = '::: code-group\n```js\nconst a = 1\n```\n:::'
+    expect(await render(src)).toContain('aria-label="Code group 1"')
+    expect(await render(src)).toContain('aria-label="Code group 1"')
   })
 
   test('supports nesting via longer fences', async () => {

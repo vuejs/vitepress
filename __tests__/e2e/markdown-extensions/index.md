@@ -150,7 +150,7 @@ const line2 = 'This is line 2'
 
 ### Basic Code Group
 
-::: code-group
+::: code-group Config files
 
 ```js [config.js]
 /**

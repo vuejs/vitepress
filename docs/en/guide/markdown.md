@@ -914,6 +914,27 @@ You can also [import snippets](#import-code-snippets) in code groups:
 
 :::
 
+### Naming a Code Group
+
+You can name a code group by adding text after `::: code-group`:
+
+````md
+::: code-group Package manager
+
+```sh [npm]
+npm install
+```
+
+```sh [pnpm]
+pnpm install
+```
+
+:::
+````
+
+The name is read by assistive technology but is not shown on screen. Unnamed code
+groups get names such as "Code group 1", "Code group 2", and so on.
+
 ## Markdown File Inclusion
 
 You can include a markdown file in another markdown file, even nested.
