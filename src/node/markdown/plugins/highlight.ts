@@ -97,7 +97,7 @@ export async function highlight(
   ]
 
   // keep in sync with ./preWrapper.ts#extractLang
-  const langRE = /^[a-zA-Z0-9-_]+/
+  const langRE = /^(?:[a-zA-Z](?:\+\+|#)|[a-zA-Z0-9-_]+)(?:-vue)?/
   const vueRE = /-vue$/
 
   return [
