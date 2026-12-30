@@ -133,8 +133,12 @@ export async function createVitePressPlugin(
       // sync with the actual resolved publicDir (can be customized via
       // vite config, or altered by other vite plugins)
       siteConfig.publicDir = config.publicDir
-      // pre-resolve git timestamps
-      if (lastUpdated) await cacheAllGitTimestamps(srcDir)
+      // pre-resolve git timestamps. both bundles run in the same process and
+      // share the cache, so only the first build to run has to scan git: the
+      // client one, or the lone server one in MPA mode
+      if (lastUpdated && (!ssr || siteConfig.mpa)) {
+        await cacheAllGitTimestamps(srcDir)
+      }
       markdownToVue = await createMarkdownToVueRenderFn(
         srcDir,
         markdown ?? {},
