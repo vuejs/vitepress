@@ -46,6 +46,34 @@ const excludedModules = [
 const cache = new Map<string, boolean>()
 const cacheTheme = new Map<string, boolean>()
 
+export function resolvePageEntries(
+  config: Pick<SiteConfig, 'pages' | 'rewrites' | 'srcDir'>
+) {
+  // define custom rolldown input
+  // this is a multi-entry build - every page is considered an entry chunk
+  // the loading is done via filename conversion rules so that the
+  // metadata doesn't need to be included in the main chunk.
+  const input: Record<string, string> = {}
+  const entries = new Map<string, string>()
+  config.pages.forEach((file) => {
+    // page filename conversion
+    // foo/bar.md -> foo_bar.md
+    const alias = config.rewrites.map[file] || file
+    const name = slash(alias).replace(/\//g, '_')
+    // SSR uses sanitized filenames and the client looks up hashes in lowercase.
+    const key = sanitizeFileName(name).toLowerCase()
+    const previous = entries.get(key)
+    if (previous !== undefined && previous !== file) {
+      throw new Error(
+        `Conflicting page entries: "${previous}" and "${file}" both map to "${key}". Rename or rewrite one of them.`
+      )
+    }
+    entries.set(key, file)
+    input[name] = path.resolve(config.srcDir, file)
+  })
+  return input
+}
+
 // bundles the VitePress app for both client AND server.
 export async function bundle(
   config: SiteConfig,
@@ -59,17 +87,7 @@ export async function bundle(
   const pageToHashMap = Object.create(null) as Record<string, string>
   const clientJSMap = Object.create(null) as Record<string, string>
 
-  // define custom rolldown input
-  // this is a multi-entry build - every page is considered an entry chunk
-  // the loading is done via filename conversion rules so that the
-  // metadata doesn't need to be included in the main chunk.
-  const input: Record<string, string> = {}
-  config.pages.forEach((file) => {
-    // page filename conversion
-    // foo/bar.md -> foo_bar.md
-    const alias = config.rewrites.map[file] || file
-    input[slash(alias).replace(/\//g, '_')] = path.resolve(config.srcDir, file)
-  })
+  const input = resolvePageEntries(config)
 
   const themeEntryRE = new RegExp(
     `^${escapeRegExp(slash(path.resolve(config.themeDir, 'index.js'))).slice(0, -2)}m?(j|t)s`
