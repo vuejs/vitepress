@@ -492,7 +492,7 @@ export async function createVitePressPlugin(
     ...(siteConfig.assetsBase ? [assetsBasePlugin(siteConfig)] : []),
     iconsPlugin(siteConfig),
     await localSearchPlugin(siteConfig, ssr),
-    staticDataPlugin,
+    staticDataPlugin(siteConfig),
     await dynamicRoutesPlugin(siteConfig)
   ]
 }
