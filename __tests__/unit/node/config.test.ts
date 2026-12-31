@@ -91,7 +91,6 @@ describe('node/config color-scheme declaration', () => {
       undefined,
       true,
       'dark',
-      'force-dark',
       'force-auto',
       { initialValue: 'dark' }
     ] as UserConfig['appearance'][]) {
@@ -99,6 +98,12 @@ describe('node/config color-scheme declaration', () => {
         ['meta', { name: 'color-scheme', content: 'light dark' }]
       ])
     }
+  })
+
+  test('declares dark only when appearance is force-dark', async () => {
+    expect(await colorSchemeMeta('force-dark')).toEqual([
+      ['meta', { name: 'color-scheme', content: 'dark only' }]
+    ])
   })
 
   test('declares light only to opt out when appearance is disabled', async () => {
