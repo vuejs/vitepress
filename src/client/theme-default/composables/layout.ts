@@ -1,5 +1,5 @@
 import { useMediaQuery } from '@vueuse/core'
-import { onContentUpdated, useRoute } from 'vitepress'
+import { inBrowser, onContentUpdated, useRoute } from 'vitepress'
 import type { DefaultTheme } from 'vitepress/theme'
 import {
   computed,
@@ -77,6 +77,12 @@ interface RegisterWatchersOptions {
 
 export function registerWatchers({ closeSidebar }: RegisterWatchersOptions) {
   const { theme, page, frontmatter } = useData()
+
+  // Each server render only needs the sidebar for its own page.
+  if (!inBrowser) {
+    sidebar.value = getSidebar(theme.value.sidebar, page.value.relativePath)
+    return
+  }
 
   watch(
     () => [page.value.relativePath, theme.value.sidebar] as const,
