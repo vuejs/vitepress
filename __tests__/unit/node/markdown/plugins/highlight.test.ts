@@ -45,7 +45,8 @@ describe('node/markdown/plugins/highlight', () => {
     test.each([
       ['c++', 'cpp', 'class Foo { public: int bar; };'],
       ['c#', 'csharp', 'public record Foo(string Bar);'],
-      ['f#', 'fsharp', 'let rec foo x = foo (x + 1)']
+      ['f#', 'fsharp', 'let rec foo x = foo (x + 1)'],
+      ['文言', 'wenyan', '吾有一數。曰三。書之。']
     ])('%s is highlighted and labelled as such', async (lang, id, code) => {
       for (const suffix of ['', '{1}', ' {1}', ':line-numbers=5 {1}', '-vue']) {
         const html = await renderFence(lang + suffix, code)
