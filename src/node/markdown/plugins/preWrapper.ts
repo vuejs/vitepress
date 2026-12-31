@@ -62,7 +62,7 @@ export function extractTitle(info: string, html = false) {
 
 function extractLang(info: string): string {
   return (
-    /^[a-zA-Z0-9-_]+/
+    /^(?:文言|[a-zA-Z](?:\+\+|#)|[a-zA-Z0-9-_]+)(?:-vue)?/
       .exec(info)?.[0]
       .replace(/-vue$/, '') // remove -vue suffix
       .replace(/^vue-html$/, 'template')
