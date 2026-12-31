@@ -44,6 +44,7 @@ describe('node/markdown/plugins/highlight', () => {
 
     test.each([
       ['c++', 'cpp', 'class Foo { public: int bar; };'],
+      ['C++', 'cpp', 'class Foo { public: int bar; };'],
       ['c#', 'csharp', 'public record Foo(string Bar);'],
       ['f#', 'fsharp', 'let rec foo x = foo (x + 1)'],
       ['文言', 'wenyan', '吾有一數。曰三。書之。']
