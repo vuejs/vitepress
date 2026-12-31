@@ -3,6 +3,7 @@ import {
   mergeConfig,
   normalizeAssetsBase,
   normalizeSiteBase,
+  resolveSiteData,
   type UserConfig
 } from 'node/config'
 
@@ -74,6 +75,52 @@ describe('node/config', () => {
     await merged.markdown?.config?.(md)
 
     expect(calls).toEqual(['base-pre', 'extended'])
+  })
+})
+
+describe('node/config color-scheme declaration', () => {
+  const colorSchemeMeta = async (appearance?: UserConfig['appearance']) => {
+    const siteData = await resolveSiteData('', { appearance })
+    return siteData.head.filter(
+      (tag) => tag[0] === 'meta' && tag[1]?.name === 'color-scheme'
+    )
+  }
+
+  test('declares light dark when appearance is enabled', async () => {
+    for (const appearance of [
+      undefined,
+      true,
+      'dark',
+      'force-auto',
+      { initialValue: 'dark' }
+    ] as UserConfig['appearance'][]) {
+      expect(await colorSchemeMeta(appearance)).toEqual([
+        ['meta', { name: 'color-scheme', content: 'light dark' }]
+      ])
+    }
+  })
+
+  test('declares dark only when appearance is force-dark', async () => {
+    expect(await colorSchemeMeta('force-dark')).toEqual([
+      ['meta', { name: 'color-scheme', content: 'dark only' }]
+    ])
+  })
+
+  test('declares light only to opt out when appearance is disabled', async () => {
+    expect(await colorSchemeMeta(false)).toEqual([
+      ['meta', { name: 'color-scheme', content: 'light only' }]
+    ])
+  })
+
+  test('allows user head to override the default declaration', async () => {
+    const siteData = await resolveSiteData('', {
+      head: [['meta', { name: 'color-scheme', content: 'dark only' }]]
+    })
+    expect(
+      siteData.head.filter(
+        (tag) => tag[0] === 'meta' && tag[1]?.name === 'color-scheme'
+      )
+    ).toEqual([['meta', { name: 'color-scheme', content: 'dark only' }]])
   })
 })
 

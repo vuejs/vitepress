@@ -243,12 +243,13 @@
     }
   }
 
+  /* `only` prevents UA color-scheme overrides (e.g. Safari Adaptive Dark Mode). */
   :root {
     &:is(.dark) {
-      color-scheme: dark;
+      color-scheme: dark only;
     }
     &:not(.dark) {
-      color-scheme: light;
+      color-scheme: light only;
     }
   }
 
