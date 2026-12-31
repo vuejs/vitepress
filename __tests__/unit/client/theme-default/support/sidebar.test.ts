@@ -179,6 +179,18 @@ describe('client/theme-default/support/sidebar', () => {
   })
 
   describe('hasActiveLink', () => {
+    test('reuses normalized paths during SSR but checks each hash', () => {
+      const item = { text: 'Café', link: '/caf%C3%A9#intro' }
+      const decode = vi.spyOn(globalThis, 'decodeURI')
+      try {
+        expect(hasActiveLink('café.md', '#intro', item)).toBe(true)
+        expect(hasActiveLink('café.md', '#other', item)).toBe(false)
+        expect(decode).toHaveBeenCalledTimes(2)
+      } finally {
+        decode.mockRestore()
+      }
+    })
+
     test('checks `SidebarItem`', () => {
       const item = {
         text: 'Item 001',

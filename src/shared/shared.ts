@@ -135,10 +135,23 @@ export function isActive(
   return true
 }
 
+// Static rendering checks the same sidebar links on every page. Bound the
+// cache so long-lived SSR processes do not retain every path they have seen.
+const normalizedPaths = (import.meta as any).env?.SSR
+  ? new Map<string, string>()
+  : undefined
+
 export function normalize(path: string): string {
-  return decodeURI(path)
+  const cached = normalizedPaths?.get(path)
+  if (cached !== undefined) return cached
+
+  const result = decodeURI(path)
     .replace(HASH_OR_QUERY_RE, '')
     .replace(INDEX_OR_EXT_RE, '$1')
+
+  if (normalizedPaths?.size === 4096) normalizedPaths.clear()
+  normalizedPaths?.set(path, result)
+  return result
 }
 
 export function isExternal(path: string): boolean {
