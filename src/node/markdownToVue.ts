@@ -28,7 +28,7 @@ import { getGitTimestamp } from './utils/getGitTimestamp'
 
 const debug = createDebug('vitepress:md')
 const cache = new LRUCache<string, MarkdownCompileResult>({
-  maxSize: 64 * 1024 * 1024,
+  maxSize: 256 * 1024 * 1024,
   sizeCalculation(value, key) {
     return Math.max(1, 2 * (key.length + value.vueSrc.length))
   }
