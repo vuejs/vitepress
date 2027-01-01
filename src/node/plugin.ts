@@ -448,6 +448,22 @@ export async function createVitePressPlugin(
     }
   }
 
+  // Markdown outside the project may not have access to its node_modules.
+  // Retry unresolved Vue imports from the generated SSR entry.
+  const vueFallback: Plugin = {
+    name: 'vitepress:vue-fallback',
+    enforce: 'post',
+    resolveId: {
+      filter: { id: /^vue(?:\/server-renderer)?$/ },
+      handler(id, _, options) {
+        return this.resolve(id, path.join(siteConfig.tempDir, 'app.js'), {
+          ...options,
+          skipSelf: true
+        })
+      }
+    }
+  }
+
   const hmrFix: Plugin = {
     name: 'vitepress:hmr-fix',
     async hotUpdate({ file, type, modules: existingMods }) {
@@ -488,6 +504,7 @@ export async function createVitePressPlugin(
     hmrFix,
     webFontsPlugin(siteConfig.useWebFonts),
     ...(userViteConfig?.plugins || []),
+    ssr && vueFallback,
     // must stay after the user plugins; see assetsBasePlugin
     ...(siteConfig.assetsBase ? [assetsBasePlugin(siteConfig)] : []),
     iconsPlugin(siteConfig),
