@@ -48,6 +48,15 @@ describe('local search', () => {
     }
   )
 
+  test('exposes the search box as a modal dialog', async () => {
+    await openSearch()
+
+    const dialog = page.getByRole('dialog')
+
+    expect(await dialog.getAttribute('aria-modal')).toBe('true')
+    expect(await dialog.getByRole('searchbox').count()).toBe(1)
+  })
+
   test('exclude content from search results', async () => {
     await searchFor('local')
     await waitForSearchResults({ text: 'Local search included', count: 1 })

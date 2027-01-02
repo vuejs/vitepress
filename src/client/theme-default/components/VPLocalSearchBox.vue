@@ -448,10 +448,8 @@ function onMouseMove(e: MouseEvent) {
   <Teleport to="body">
     <div
       ref="el"
-      role="button"
-      :aria-owns="results?.length ? 'localsearch-list' : undefined"
-      aria-expanded="true"
-      aria-haspopup="listbox"
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="localsearch-label"
       class="VPLocalSearchBox"
     >
